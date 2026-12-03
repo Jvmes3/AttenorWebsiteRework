@@ -1,5 +1,7 @@
 // Ethan's project is isolated from the website's lead/portal database.
-const { createContextClient, createAdminClient } = require('@supabase/server/core');
+// Load the ESM entry point: Vercel's CommonJS loader cannot require jose's ESM.
+let sdkPromise;
+function serverSdk() { return sdkPromise ||= import('@supabase/server/core'); }
 const QUESTION_FIELDS = 'id,question_number,question_text,choice_a,choice_b,choice_c,choice_d,standard_code,standard_domain';
 class WaymanConnectionError extends Error {
   constructor(message) { super(message); this.status = 503; }
@@ -20,9 +22,10 @@ function connectionEnv() {
   // Explicit empty key sets prevent inheritance of the other project's keys.
   return { url: url.origin, publishableKeys: publishable ? { default: publishable } : {}, secretKeys: secret ? { default: secret } : {}, jwks: new URL(jwks) };
 }
-function questionClient() {
+async function questionClient() {
   const env = connectionEnv();
   if (!env.publishableKeys.default) throw new WaymanConnectionError('The Wayman publishable key is not configured.');
+  const { createContextClient } = await serverSdk();
   return createContextClient({ env });
 }
 async function checked(query) {
@@ -32,11 +35,11 @@ async function checked(query) {
   if (result.error) throw new WaymanConnectionError('The Wayman database connection or permissions need attention. Please check with your teacher.');
   return result.data;
 }
-function questions(number) {
-  return checked(questionClient().from('wayman_questions').select(QUESTION_FIELDS).eq('assessment_id', number).order('question_number', { ascending: true }));
+async function questions(number) {
+  return checked((await questionClient()).from('wayman_questions').select(QUESTION_FIELDS).eq('assessment_id', number).order('question_number', { ascending: true }));
 }
-function catalog() {
-  return checked(questionClient().from('wayman_questions').select('assessment_id').gte('assessment_id', 1).lte('assessment_id', 22).limit(5000));
+async function catalog() {
+  return checked((await questionClient()).from('wayman_questions').select('assessment_id').gte('assessment_id', 1).lte('assessment_id', 22).limit(5000));
 }
 function submit(rpc, values) {
   if (!/^[a-z][a-z0-9_]{0,62}$/.test(rpc || '')) throw new WaymanConnectionError('The Wayman save function needs attention.');
@@ -44,6 +47,6 @@ function submit(rpc, values) {
   if (!env.secretKeys.default) throw new WaymanConnectionError('The Wayman server secret key is not configured. Your answers have not been saved.');
   // Caller has already verified the signed benchmark attempt and complete answers.
   // The RPC must additionally validate membership, grade and save atomically.
-  return checked(createAdminClient({ env }).rpc(rpc, values));
+  return serverSdk().then(({ createAdminClient }) => checked(createAdminClient({ env }).rpc(rpc, values)));
 }
 module.exports = { configured, connectionEnv, questions, catalog, submit };
