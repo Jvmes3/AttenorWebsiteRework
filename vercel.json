@@ -5,6 +5,30 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/api/assessment-session",
+      "destination": "/api/assessments?operation=session"
+    },
+    {
+      "source": "/api/assessment-access",
+      "destination": "/api/assessments?operation=access"
+    },
+    {
+      "source": "/api/assessment-questions",
+      "destination": "/api/assessments?operation=questions"
+    },
+    {
+      "source": "/api/assessment-submit",
+      "destination": "/api/assessments?operation=submit"
+    },
+    {
+      "source": "/api/assessment-admin",
+      "destination": "/api/assessments?operation=admin"
+    },
+    {
+      "source": "/api/assessment-client",
+      "destination": "/api/assessments?operation=client"
+    },
+    {
       "source": "/",
       "has": [
         {

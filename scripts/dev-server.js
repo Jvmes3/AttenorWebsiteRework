@@ -21,12 +21,13 @@ const apiRoutes = {
   "/api/impact-document": require("../api/impact-document"),
   "/api/wayman": require("../api/wayman"),
   "/api/portal": require("../api/portal"),
-  "/api/assessment-session": require("../api/assessment-session"),
-  "/api/assessment-access": require("../api/assessment-access"),
-  "/api/assessment-questions": require("../api/assessment-questions"),
-  "/api/assessment-submit": require("../api/assessment-submit"),
-  "/api/assessment-admin": require("../api/assessment-admin"),
-  "/api/assessment-client": require("../api/assessment-client"),
+  "/api/assessments": require("../api/assessments"),
+  "/api/assessment-session": require("../api/_lib/assessments").session,
+  "/api/assessment-access": require("../api/_lib/assessments").access,
+  "/api/assessment-questions": require("../api/_lib/assessments").questions,
+  "/api/assessment-submit": require("../api/_lib/assessments").submit,
+  "/api/assessment-admin": require("../api/_lib/assessments").admin,
+  "/api/assessment-client": require("../api/_lib/assessments").client,
 };
 
 const pageRoutes = {
