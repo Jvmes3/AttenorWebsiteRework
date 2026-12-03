@@ -1,4 +1,4 @@
-const { currentAccount, sendJson } = require("./_lib/http");
+const { sendJson } = require("./_lib/http");
 const embeddedDocuments = require("./_lib/wayman-documents");
 const { getSupabaseConfig } = require("./_lib/supabase");
 const { readFileSync } = require("node:fs");
@@ -24,7 +24,7 @@ module.exports = async function handler(request, response) {
   }
 
   try {
-    const account = currentAccount(request);
+    const account = await require("./_lib/client-access").impactAccount(request);
     if (!account) return sendJson(response, 401, { error: "Sign in is required." });
 
     const document = (account.documents || []).find((item) => item.id === request.query.id);
@@ -108,7 +108,7 @@ module.exports = async function handler(request, response) {
     response.setHeader("X-Content-Type-Options", "nosniff");
     return response.end(bytes);
   } catch (error) {
-    console.error("Impact document endpoint failed", error);
-    return sendJson(response, 503, { error: "Document access is not configured yet." });
+    if (!error.status) console.error("Impact document endpoint failed", error.name);
+    return sendJson(response, error.status || 503, { error: error.status ? error.message : "Document access is not configured yet." });
   }
 };

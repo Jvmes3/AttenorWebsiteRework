@@ -36,13 +36,13 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-async function readJson(request) {
+async function readJson(request, maximum = 20000) {
   if (request.body && typeof request.body === "object") return request.body;
 
   let raw = "";
   for await (const chunk of request) {
     raw += chunk;
-    if (raw.length > 20_000) throw new Error("Request is too large.");
+    if (Buffer.byteLength(raw, "utf8") > maximum) throw new Error("Request is too large.");
   }
 
   return raw ? JSON.parse(raw) : {};

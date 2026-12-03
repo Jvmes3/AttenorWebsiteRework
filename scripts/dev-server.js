@@ -26,6 +26,7 @@ const apiRoutes = {
   "/api/assessment-questions": require("../api/assessment-questions"),
   "/api/assessment-submit": require("../api/assessment-submit"),
   "/api/assessment-admin": require("../api/assessment-admin"),
+  "/api/assessment-client": require("../api/assessment-client"),
 };
 
 const pageRoutes = {

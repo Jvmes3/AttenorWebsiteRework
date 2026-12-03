@@ -1,6 +1,7 @@
 const { createHmac, randomUUID, timingSafeEqual } = require("node:crypto");
 const { readJson, sendJson } = require("./http");
 const store = require("./assessment-store");
+const waymanServer = require("./wayman-supabase");
 const { previewEnabled, environment } = require("./portal-store");
 
 const QUESTION_FIELDS = "id,question_number,question_text,choice_a,choice_b,choice_c,choice_d,standard_code,standard_domain";
@@ -60,13 +61,14 @@ function cleanQuestions(data) {
   });
 }
 async function questionsFor(number) {
+  if (waymanServer.configured()) return cleanQuestions(await waymanServer.questions(number));
   if (!questionConnection() && previewEnabled() && number === 1) return cleanQuestions(require("../_assets/benchmark-1.json"));
   return cleanQuestions(await questionRequest(`/rest/v1/wayman_questions?assessment_id=eq.${number}&select=${QUESTION_FIELDS}&order=question_number.asc`));
 }
 async function catalog() {
   const counts = new Map();
-  if (questionConnection()) {
-    const rows = await questionRequest("/rest/v1/wayman_questions?select=assessment_id&assessment_id=gte.1&assessment_id=lte.22&limit=5000");
+  if (waymanServer.configured() || questionConnection()) {
+    const rows = waymanServer.configured() ? await waymanServer.catalog() : await questionRequest("/rest/v1/wayman_questions?select=assessment_id&assessment_id=gte.1&assessment_id=lte.22&limit=5000");
     if (!Array.isArray(rows) || rows.length >= 5000) throw new WaymanError(503, "The benchmark list could not be confirmed. Please try again.");
     for (const row of rows) if (Number.isInteger(row.assessment_id) && row.assessment_id >= 1 && row.assessment_id <= 22) counts.set(row.assessment_id, (counts.get(row.assessment_id) || 0) + 1);
   } else if (previewEnabled()) counts.set(1, require("../_assets/benchmark-1.json").length);
@@ -149,7 +151,8 @@ async function submit(request, response, body) {
   } else {
     const rpc = process.env.WAYMAN_SUBMIT_RPC;
     if (process.env.WAYMAN_SUBMISSIONS_ENABLED !== "1" || !rpc || !/^[a-z][a-z0-9_]{0,62}$/.test(rpc)) throw new WaymanError(503, "Response saving is being connected. Your answers have not been confirmed saved. Keep this page open and check with your teacher.");
-    receipt = await questionRequest(`/rest/v1/rpc/${rpc}`, { method: "POST", body: JSON.stringify({ p_submission_id: body.submissionId, p_session_id: `wayman-${attempt.schoolYear}-benchmark-${number}`, p_assessment_id: number, p_school_year: attempt.schoolYear, p_student_code: attempt.studentNumber, p_teacher_name: attempt.teacherName, p_answers: normalized }) });
+    const values = { p_submission_id: body.submissionId, p_session_id: `wayman-${attempt.schoolYear}-benchmark-${number}`, p_assessment_id: number, p_school_year: attempt.schoolYear, p_student_code: attempt.studentNumber, p_teacher_name: attempt.teacherName, p_answers: normalized };
+    receipt = waymanServer.configured() ? await waymanServer.submit(rpc, values) : await questionRequest(`/rest/v1/rpc/${rpc}`, { method: "POST", body: JSON.stringify(values) });
   }
   if (!receipt || receipt.id !== body.submissionId || typeof receipt.submittedAt !== "string" || Number.isNaN(Date.parse(receipt.submittedAt))) throw new WaymanError(503, "The save could not be confirmed. Keep this page open and try again, or check with your teacher.");
   return sendJson(response, 200, { receipt: { id: receipt.id, submittedAt: receipt.submittedAt }, schoolYear: attempt.schoolYear, mode: mode(), storage: "database" });

@@ -1,6 +1,8 @@
 const { createHmac, randomBytes, scryptSync, timingSafeEqual } = require("node:crypto");
 const { readJson, sendJson, verifyPassword } = require("./http");
 const store = require("./assessment-store");
+const coherence = require("../../assets/coherence-v2");
+const clientAccess = require("./client-access");
 
 const MAX_AGE = 60 * 60 * 8;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -91,7 +93,7 @@ function waymanConfig() {
 
 function modeFor(session) {
   if (previewEnabled()) return "preview";
-  return store.available() || (session.type === "benchmark" && waymanConfig()) ? "connected" : "preview";
+  return store.available() || (session.type === "benchmark" && (waymanConfig() || require("./wayman-supabase").configured())) ? "connected" : "preview";
 }
 
 function snapshotAvailable(session) { return previewEnabled() && session.type === "benchmark" && session.benchmark === 1; }
@@ -102,23 +104,57 @@ function publicSession(session) {
     type: session.type, benchmark: session.benchmark || null, expectedParticipants: session.expectedParticipants || null,
     status: session.status,
   };
-  if (session.type === "benchmark" && !waymanConfig() && !snapshotAvailable(session)) result.status = "unavailable";
+  if (session.type === "benchmark" && !waymanConfig() && !require("./wayman-supabase").configured() && !snapshotAvailable(session)) result.status = "unavailable";
   return result;
 }
 
 async function adminSession(session) {
   const result = publicSession(session);
-  if (!store.available()) {
+  if (!store.available() && session.type !== "leadership") {
     result.responseCount = [...previewSubmissions.values()].filter((entry) => entry.sessionId === session.id).length;
     result.analytics = { ready: false, count: result.responseCount, threshold: session.expectedParticipants || 15, dimensions: [], kind: session.type };
     return result;
   }
-  const responses = await store.listResponses(session.id);
+  const responses = store.available() ? await store.listResponses(session.id) : [...previewSubmissions.values()].filter(entry => entry.sessionId === session.id).map(entry => ({ payload: entry.payload || { ratings: entry.ratings } }));
   result.responseCount = responses.length;
   const threshold = session.expectedParticipants || 15;
   result.analytics = { ready: false, count: responses.length, threshold, dimensions: [], kind: session.type };
-  if (responses.length < threshold) return result;
   if (session.type === "leadership") {
+    const v2 = responses.filter(entry => {
+      if (entry.payload?.version !== 2) return false;
+      try { coherence.validatePayload(entry.payload); return true; } catch { return false; }
+    });
+    const trackers = v2.filter(entry => entry.payload.format === coherence.format);
+    const fullGuides = v2.filter(entry => entry.payload.format === undefined);
+    // A scale changed from four categories to five numbers. Do not silently map
+    // earlier answers into the new scale or combine the cohorts for readiness.
+    const cohort = trackers.length ? trackers : fullGuides;
+    result.analytics.version2Count = cohort.length;
+    result.analytics.trackerCount = trackers.length;
+    result.analytics.earlierFormCount = fullGuides.length;
+    result.analytics.legacyCount = responses.length - cohort.length;
+    if (cohort.length) {
+      result.analytics.version = 2;
+      result.analytics.format = trackers.length ? coherence.format : "full-guide-v2";
+      result.analytics.count = cohort.length;
+      if (cohort.length < threshold) return result;
+      result.analytics.ready = true;
+      const tally = (id, options) => Object.fromEntries(options.map(option => [option, cohort.filter(entry => entry.payload.answers[id] === option).length]));
+      result.analytics.alignment = tally("alignment", trackers.length ? coherence.alignment : coherence.legacyAlignment);
+      if (trackers.length) {
+        result.analytics.alignmentScale = coherence.alignment.map((value, index) => ({ value, label: coherence.alignmentLabels[index] }));
+        result.analytics.alignmentAverage = Number((cohort.reduce((sum, entry) => sum + Number(entry.payload.answers.alignment), 0) / cohort.length).toFixed(2));
+      }
+      result.analytics.mirror = coherence.mirror.map(([name], i) => {
+        const values = cohort.map(entry => Number(entry.payload.answers[`mirror${i}`]));
+        return { name, average: Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(2)), min: Math.min(...values), max: Math.max(...values) };
+      });
+      result.analytics.conditions = coherence.conditions.map((name, i) => ({ name, counts: tally(`condition${i}`, ["Clear", "Needs Work"]) }));
+      result.analytics.summary = coherence.summaryDimensions.map((name, i) => ({ name, counts: tally(`summary${i}`, coherence.summary) }));
+      result.analytics.reflections = cohort.map(entry => ({ answers: entry.payload.answers, ...(entry.payload.format ? { format: entry.payload.format } : {}) }));
+      return result;
+    }
+    if (responses.length < threshold || !store.available()) return result;
     const valid = responses.filter((entry) => {
       const ratings = entry.payload?.ratings;
       return Array.isArray(ratings) && ratings.length === DIMENSIONS.length && DIMENSIONS.every((dimension) => ratings.filter((rating) => rating.dimension === dimension && Number.isInteger(rating.score) && rating.score >= 1 && rating.score <= 5).length === 1);
@@ -131,6 +167,7 @@ async function adminSession(session) {
       return { dimension, average: Number((scores.reduce((sum, value) => sum + value, 0) / scores.length).toFixed(2)), min: Math.min(...scores), max: Math.max(...scores) };
     });
   } else {
+    if (responses.length < threshold) return result;
     const scores = responses.map((entry) => entry.payload?.score).filter((score) => Number.isFinite(score) && score >= 0 && score <= 100);
     if (scores.length >= threshold) {
       result.analytics.ready = true;
@@ -175,13 +212,13 @@ function cookie(request, name, token, maxAge = MAX_AGE) {
 }
 async function authorized(request, session) {
   const identity = await require("./portal").currentPortal(request);
-  if (identity) return identity.role === "facilitator" || session.type === "benchmark";
+  if (identity) return identity.role === "facilitator" || (session.type === "leadership" && clientAccess.permitsSession(identity, session));
   const token = readToken(request, cookieName(session));
   return !!token && token.purpose === "participant" && token.sub === session.id && token.revision === version(session);
 }
 async function requireParticipant(request, session) {
   const identity = await require("./portal").currentPortal(request);
-  if (identity?.role === "student" && session.type !== "benchmark") throw new AssessmentError(403, "Your student portal contains the available benchmarks.");
+  if (identity?.role === "client" && (session.type !== "leadership" || !clientAccess.permitsSession(identity, session))) throw new AssessmentError(403, "This assessment is not assigned to your client account.");
   if (!(await authorized(request, session))) throw new AssessmentError(401, "Enter the session password to continue.");
   if (session.status === "closed") throw new AssessmentError(409, "This session is closed. Please contact your facilitator.");
 }
@@ -218,10 +255,10 @@ function boundedText(value, label, max) {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max) throw new AssessmentError(400, `Please provide a valid ${label}.`);
   return value.trim();
 }
-async function bodyFor(request) {
+async function bodyFor(request, maximum = 20000) {
   try {
-    const body = await readJson(request);
-    if (!body || Array.isArray(body) || typeof body !== "object" || JSON.stringify(body).length > 20000) throw new Error("body");
+    const body = await readJson(request, maximum);
+    if (!body || Array.isArray(body) || typeof body !== "object" || Buffer.byteLength(JSON.stringify(body), "utf8") > maximum) throw new Error("body");
     return body;
   } catch { throw new AssessmentError(400, "Please check the form and try again."); }
 }
@@ -252,19 +289,20 @@ async function sessionHandler(request, response) {
   if (request.query?.catalog === "1" && !request.query?.session) {
     const identity = await require("./portal").currentPortal(request);
     if (!identity) throw new AssessmentError(401, "Sign in to the portal to continue.");
-    const sessions = (await getSessions()).map((item) => publicSession(item)).filter((item) => identity.role === "facilitator" || (item.type === "benchmark" && item.benchmark === 1 && item.status === "open"));
+    const sessions = (await getSessions()).filter(item => clientAccess.permitsSession(identity, item)).map(publicSession);
     return sendJson(response, 200, { sessions, mode: previewEnabled() ? "preview" : "connected", storage: storage() });
   }
   const session = await getSession(request.query?.session);
   const identity = await require("./portal").currentPortal(request);
-  if (identity?.role === "student" && session.type !== "benchmark") throw new AssessmentError(403, "Your student portal contains the available benchmarks.");
+  if (identity?.role === "client" && !clientAccess.permitsSession(identity, session)) throw new AssessmentError(403, "This assessment is not assigned to your client account.");
   return sendJson(response, 200, { session: publicSession(session), mode: modeFor(session), storage: storage(), authorized: await authorized(request, session) });
 }
 async function accessHandler(request, response) {
   const body = await bodyFor(request);
   const session = await getSession(body.session);
   const identity = await require("./portal").currentPortal(request);
-  if (identity?.role === "student" && session.type !== "benchmark") throw new AssessmentError(403, "Your student portal contains the available benchmarks.");
+  if (identity?.role === "client" && !clientAccess.permitsSession(identity, session)) throw new AssessmentError(403, "This assessment is not assigned to your client account.");
+  if (identity?.role === "client" && session.type !== "leadership") throw new AssessmentError(403, "Benchmark client access is read-only. Students use the separate benchmark link.");
   limitAttempts(request, session.slug);
   if (typeof body.password !== "string" || body.password.length > 200 || !verifyPassword(body.password, session.passwordHash)) throw new AssessmentError(401, "That password does not match this session. Please try again.");
   if (session.status === "closed") throw new AssessmentError(409, "This session is closed. Please contact your facilitator.");
@@ -287,23 +325,30 @@ function validatedRatings(ratings) {
   });
 }
 async function submitHandler(request, response) {
-  const body = await bodyFor(request);
+  const body = await bodyFor(request, 100000);
   const session = await getSession(body.session);
   await requireParticipant(request, session);
   const identity = await require("./portal").currentPortal(request);
   if (typeof body.submissionId !== "string" || !UUID.test(body.submissionId)) throw new AssessmentError(400, "Please refresh the assessment and try again.");
   if (session.type === "leadership") {
-    const ratings = validatedRatings(body.ratings);
+    let payload;
+    if (body.version === 2) {
+      try { payload = coherence.validatePayload(body); }
+      catch (error) { throw new AssessmentError(400, error.message); }
+    } else {
+      if (body.version !== undefined) throw new AssessmentError(400, "This calibration version is not supported. Please refresh the check.");
+      payload = { ratings: validatedRatings(body.ratings) };
+    }
     if (store.available()) {
-      const receipt = await store.saveResponse({ id: body.submissionId, sessionId: session.id, participantId: identity?.participantId || null, type: "leadership", payload: { ratings } });
+      const receipt = await store.saveResponse({ id: body.submissionId, sessionId: session.id, participantId: identity?.participantId || null, type: "leadership", payload });
       return sendJson(response, 200, { receipt, mode: modeFor(session), storage: "database" });
     }
     if (!previewEnabled()) throw new AssessmentError(503, "Response storage is not connected yet. Your answers have not been saved.");
     const key = `${session.id}:${body.submissionId}`;
     const prior = previewSubmissions.get(key);
-    if (prior && JSON.stringify(prior.ratings) !== JSON.stringify(ratings)) throw new AssessmentError(409, "This response was already submitted. Please contact your facilitator to make a change.");
+    if (prior && JSON.stringify(prior.payload) !== JSON.stringify(payload)) throw new AssessmentError(409, "This response was already submitted. Please contact your facilitator to make a change.");
     const receipt = prior?.receipt || { id: body.submissionId, submittedAt: new Date().toISOString() };
-    if (!prior) previewSubmissions.set(key, { sessionId: session.id, ratings, receipt });
+    if (!prior) previewSubmissions.set(key, { sessionId: session.id, payload, receipt });
     return sendJson(response, 200, { receipt, mode: "preview", storage: "memory" });
   }
 
@@ -344,7 +389,7 @@ async function submitHandler(request, response) {
 }
 async function adminHandler(request, response) {
   const identity = await require("./portal").currentPortal(request);
-  if (identity?.role === "student") throw new AssessmentError(403, "This workspace is for facilitators. Your student benchmarks are in the portal.");
+  if (identity?.role === "client") throw new AssessmentError(403, "The Facilitator Workspace is restricted to administrators.");
   if (request.method === "GET") {
     requireAdmin(request);
     const sessions = await getSessions();
@@ -382,6 +427,16 @@ async function adminHandler(request, response) {
   return sendJson(response, 201, { session: await adminSession(session), password, mode: modeFor(session), storage: storage() });
 }
 
+async function clientHandler(request, response) {
+  const identity = await require("./portal").currentPortal(request);
+  if (!identity) throw new AssessmentError(401, "Sign in to the private client portal to continue.");
+  if (!identity.permissions?.benchmarks) throw new AssessmentError(403, "Benchmark results are not assigned to this account.");
+  const sessions = (await getSessions()).filter(session => session.type === "benchmark" && clientAccess.permitsSession(identity, session));
+  const metadata = [];
+  for (let index = 0; index < sessions.length; index += 8) metadata.push(...await Promise.all(sessions.slice(index, index + 8).map(adminSession)));
+  return sendJson(response, 200, { sessions: metadata, mode: previewEnabled() ? "preview" : "connected", storage: storage() });
+}
+
 function endpoint(methods, handler) {
   return async (request, response) => {
     try {
@@ -390,7 +445,7 @@ function endpoint(methods, handler) {
       if (request.method !== "GET") checkOrigin(request);
       return await handler(request, response);
     } catch (error) {
-      const known = error instanceof AssessmentError || error instanceof store.AssessmentStoreError;
+      const known = error instanceof AssessmentError || error instanceof store.AssessmentStoreError || error instanceof clientAccess.ClientAccessError;
       if (!known) console.error("Assessment endpoint failed", error.name);
       return sendJson(response, error.status || 503, { error: known ? error.message : "Assessment access is temporarily unavailable. Please try again." });
     }
@@ -400,6 +455,6 @@ function endpoint(methods, handler) {
 module.exports = {
   session: endpoint(["GET"], sessionHandler), access: endpoint(["POST"], accessHandler),
   questions: endpoint(["GET"], questionsHandler), submit: endpoint(["POST"], submitHandler),
-  admin: endpoint(["GET", "POST"], adminHandler),
+  admin: endpoint(["GET", "POST"], adminHandler), client: endpoint(["GET"], clientHandler),
   facilitatorAuth: { requireAdmin, adminHash, cookie, cookieName, signedToken, signature },
 };

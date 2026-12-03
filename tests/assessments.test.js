@@ -286,3 +286,102 @@ test("published preview without storage fails closed rather than creating dispos
   assert.equal(metadata.statusCode, 503);
   assert.match(metadata.body.error, /storage is not connected/i);
 });
+
+const coherenceV2 = require('../assets/coherence-v2');
+function calibrationAnswers() {
+  return Object.fromEntries(coherenceV2.legacySections.flatMap(section => section.fields.map(field => [field.id, field.optional ? '' : field.options ? field.options[0] : 'Evidence from our leadership discussion.'])));
+}
+
+test('version 2 validates calibration categories and partial optional commitments', async () => {
+  const cookie = await participant();
+  const answers = calibrationAnswers();
+  for (const changes of [{ alignment: 'Aligned' }, { summary0: 'Highly aligned' }, { mirror0: '6' }, { condition0: 'Mixed' }, { move1: 'Added priority without an owner' }, { narrative1: 'Added narrative without decoding' }, { northStar: '' }]) {
+    const response = await call(api.submit, { method: 'POST', cookie, body: { session: 'leadership-demo', submissionId: randomUUID(), version: 2, answers: { ...answers, ...changes } } });
+    assert.equal(response.statusCode, 400);
+  }
+});
+
+test('version 2 saves all calibration evidence and commitments with retry protection', async context => {
+  const fixture = durableStore(context);
+  const cookie = await participant();
+  const answers = calibrationAnswers();
+  const body = { session: 'leadership-demo', submissionId: randomUUID(), version: 2, answers };
+  const saved = await call(api.submit, { method: 'POST', cookie, body });
+  assert.equal(saved.statusCode, 200);
+  assert.deepEqual(fixture.responses[0].payload, { version: 2, answers });
+  assert.equal(fixture.responses[0].payload.ratings, undefined);
+  const retry = await call(api.submit, { method: 'POST', cookie, body });
+  assert.deepEqual(retry.body.receipt, saved.body.receipt);
+});
+
+test('version 2 results require a full version 2 cohort and retain categorical counts', async context => {
+  const passwordHash = `scrypt$v2-test$${scryptSync('Coherence26!', 'v2-test', 64).toString('base64url')}`;
+  const session = { id: 'v2-team', slug: 'v2-team', name: 'Version 2 calibration', organization: 'Practice School', type: 'leadership', expectedParticipants: 5, status: 'open', passwordHash };
+  const answers = calibrationAnswers();
+  const responses = Array.from({ length: 4 }, () => ({ id: randomUUID(), sessionId: session.id, type: 'leadership', payload: { version: 2, answers } }));
+  responses.push({ id: randomUUID(), sessionId: session.id, type: 'leadership', payload: { ratings: ratings().map(r => ({ ...r, dimension: r.dimension.toLowerCase().replace(/\s+/g, '-') })) } });
+  durableStore(context, { sessions: [session], responses });
+  const cookie = await administrator();
+  const before = (await call(api.admin, { cookie })).body.sessions[0].analytics;
+  assert.equal(before.ready, false);
+  assert.equal(before.version2Count, 4);
+  assert.equal(before.legacyCount, 1);
+  assert.equal(before.reflections, undefined);
+  responses.push({ ...responses[0], id: randomUUID(), payload: { version: 2, answers: { ...answers, alignment: 'Not aligned', summary0: 'Needs Attention', condition0: 'Needs Work', mirror0: '5' } } });
+  const after = (await call(api.admin, { cookie })).body.sessions[0].analytics;
+  assert.equal(after.ready, true);
+  assert.deepEqual(after.alignment, { 'Highly aligned': 4, 'Mostly aligned': 0, 'Partially aligned': 0, 'Not aligned': 1 });
+  assert.deepEqual(after.summary[0].counts, { Aligned: 4, Mixed: 0, 'Needs Attention': 1 });
+  assert.deepEqual(after.conditions[0].counts, { Clear: 4, 'Needs Work': 1 });
+  assert.equal(after.mirror[0].average, 1.8);
+  assert.equal(after.reflections[0].answers.owner0, answers.owner0);
+  assert.equal(after.reflections.length, 5);
+});
+
+function trackerAnswers() {
+  return Object.fromEntries(coherenceV2.sections.flatMap(section => section.fields.map(field => [field.id, field.multiple ? (field.optional ? [] : [field.options[0]]) : field.optional ? '' : field.options ? field.options[0] : 'Transferred from our completed workshop.'])));
+}
+test('post-workshop submission saves only tracked ratings for sections one to three', async context => {
+  const fixture = durableStore(context);
+  const cookie = await participant();
+  const answers = trackerAnswers();
+  const body = { session: 'leadership-demo', submissionId: randomUUID(), version: 2, format: coherenceV2.format, answers: { ...answers, northStar: 'Old draft content', mirrorEvidence0: 'Old draft content', conditionEvidence0: 'Old draft content' } };
+  const saved = await call(api.submit, { method: 'POST', cookie, body });
+  assert.equal(saved.statusCode, 200);
+  assert.deepEqual(fixture.responses[0].payload, { version: 2, format: coherenceV2.format, answers });
+  const retry = await call(api.submit, { method: 'POST', cookie, body });
+  assert.deepEqual(retry.body.receipt, saved.body.receipt);
+  for (const changes of [{ alignment: 'Highly aligned' }, { alignment: '6' }, { mirror0: '0' }, { condition0: 'Aligned' }, { barrier0: ['Belief', 'Belief'] }, { evidence0: ['Not an option'] }, { barrier0: 'Belief' }]) {
+    const invalid = await call(api.submit, { method: 'POST', cookie, body: { ...body, submissionId: randomUUID(), answers: { ...answers, ...changes } } });
+    assert.equal(invalid.statusCode, 400);
+  }
+  const unknown = await call(api.submit, { method: 'POST', cookie, body: { ...body, submissionId: randomUUID(), format: 'future-unknown' } });
+  assert.equal(unknown.statusCode, 400);
+});
+
+test('post-workshop averages and counts never combine the older four-category alignment scale', async context => {
+  const passwordHash = `scrypt$tracker-test$${scryptSync('Coherence26!', 'tracker-test', 64).toString('base64url')}`;
+  const session = { id: 'tracker-team', slug: 'tracker-team', name: 'Post-workshop tracking', organization: 'Practice School', type: 'leadership', expectedParticipants: 5, status: 'open', passwordHash };
+  const answers = { ...trackerAnswers(), alignment: '5' };
+  const responses = Array.from({ length: 4 }, () => ({ id: randomUUID(), sessionId: session.id, type: 'leadership', payload: { version: 2, format: coherenceV2.format, answers } }));
+  responses.push(...Array.from({ length: 5 }, () => ({ id: randomUUID(), sessionId: session.id, type: 'leadership', payload: { version: 2, answers: calibrationAnswers() } })));
+  durableStore(context, { sessions: [session], responses });
+  const cookie = await administrator();
+  const before = (await call(api.admin, { cookie })).body.sessions[0].analytics;
+  assert.equal(before.ready, false);
+  assert.equal(before.trackerCount, 4);
+  assert.equal(before.earlierFormCount, 5);
+  assert.equal(before.format, coherenceV2.format);
+  assert.equal(before.reflections, undefined);
+  responses.push({ ...responses[0], id: randomUUID(), payload: { version: 2, format: coherenceV2.format, answers: { ...answers, alignment: '1' } } });
+  const after = (await call(api.admin, { cookie })).body.sessions[0].analytics;
+  assert.equal(after.ready, true);
+  assert.equal(after.count, 5);
+  assert.equal(after.legacyCount, 5);
+  assert.deepEqual(after.alignment, { '1': 1, '2': 0, '3': 0, '4': 0, '5': 4 });
+  assert.equal(after.alignmentAverage, 4.2);
+  assert.deepEqual(after.alignmentScale[0], { value: '1', label: 'Not aligned' });
+  assert.deepEqual(after.alignmentScale[4], { value: '5', label: 'Highly aligned' });
+  assert.equal(after.reflections.length, 5);
+  assert.equal(after.reflections.every(reflection => reflection.format === coherenceV2.format), true);
+});

@@ -1,0 +1,49 @@
+// Ethan's project is isolated from the website's lead/portal database.
+const { createContextClient, createAdminClient } = require('@supabase/server/core');
+const QUESTION_FIELDS = 'id,question_number,question_text,choice_a,choice_b,choice_c,choice_d,standard_code,standard_domain';
+class WaymanConnectionError extends Error {
+  constructor(message) { super(message); this.status = 503; }
+}
+function configured() {
+  return !!(process.env.WAYMAN_SUPABASE_PUBLISHABLE_KEY || process.env.WAYMAN_SUPABASE_SECRET_KEY);
+}
+function connectionEnv() {
+  let url;
+  try { url = new URL(process.env.WAYMAN_SUPABASE_URL); } catch { throw new WaymanConnectionError('The Wayman project URL needs attention.'); }
+  if (url.protocol !== 'https:' || !url.hostname.endsWith('.supabase.co') || url.username || url.password || url.search || url.hash || !['', '/'].includes(url.pathname)) throw new WaymanConnectionError('The Wayman project URL needs attention.');
+  const publishable = process.env.WAYMAN_SUPABASE_PUBLISHABLE_KEY || '';
+  const secret = process.env.WAYMAN_SUPABASE_SECRET_KEY || '';
+  if (publishable && !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishable)) throw new WaymanConnectionError('The Wayman publishable key needs attention.');
+  if (secret && !/^sb_secret_[A-Za-z0-9_-]+$/.test(secret)) throw new WaymanConnectionError('The Wayman secret key needs attention.');
+  const jwks = process.env.WAYMAN_SUPABASE_JWKS_URL || `${url.origin}/auth/v1/.well-known/jwks.json`;
+  if (jwks !== `${url.origin}/auth/v1/.well-known/jwks.json`) throw new WaymanConnectionError('The Wayman signing-key URL must belong to the Wayman project.');
+  // Explicit empty key sets prevent inheritance of the other project's keys.
+  return { url: url.origin, publishableKeys: publishable ? { default: publishable } : {}, secretKeys: secret ? { default: secret } : {}, jwks: new URL(jwks) };
+}
+function questionClient() {
+  const env = connectionEnv();
+  if (!env.publishableKeys.default) throw new WaymanConnectionError('The Wayman publishable key is not configured.');
+  return createContextClient({ env });
+}
+async function checked(query) {
+  let result;
+  try { result = await query.abortSignal(AbortSignal.timeout(12000)); }
+  catch { throw new WaymanConnectionError('The Wayman database could not be reached. Please try again.'); }
+  if (result.error) throw new WaymanConnectionError('The Wayman database connection or permissions need attention. Please check with your teacher.');
+  return result.data;
+}
+function questions(number) {
+  return checked(questionClient().from('wayman_questions').select(QUESTION_FIELDS).eq('assessment_id', number).order('question_number', { ascending: true }));
+}
+function catalog() {
+  return checked(questionClient().from('wayman_questions').select('assessment_id').gte('assessment_id', 1).lte('assessment_id', 22).limit(5000));
+}
+function submit(rpc, values) {
+  if (!/^[a-z][a-z0-9_]{0,62}$/.test(rpc || '')) throw new WaymanConnectionError('The Wayman save function needs attention.');
+  const env = connectionEnv();
+  if (!env.secretKeys.default) throw new WaymanConnectionError('The Wayman server secret key is not configured. Your answers have not been saved.');
+  // Caller has already verified the signed benchmark attempt and complete answers.
+  // The RPC must additionally validate membership, grade and save atomically.
+  return checked(createAdminClient({ env }).rpc(rpc, values));
+}
+module.exports = { configured, connectionEnv, questions, catalog, submit };

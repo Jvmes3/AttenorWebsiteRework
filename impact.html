@@ -10,6 +10,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
+    <style>
+      [hidden] { display: none !important; }
+      .account-header .site-nav { display: flex; flex-wrap: wrap; gap: 16px; }
+      .account-header .site-nav a { font-size: .875rem; }
+      .impact-account-picker { margin: 24px 0; display: grid; gap: 10px; max-width: 480px; }
+      .impact-account-picker label { font-size: 1rem; font-weight: 600; }
+      .impact-account-picker select { padding: 12px; font: inherit; border: 1px solid #ccd5d0; border-radius: 6px; background: white; }
+      @media (max-width: 800px) { .account-header { flex-wrap: wrap; } .account-header .site-nav { width: 100%; padding: 8px 0; } }
+    </style>
   </head>
   <body class="account-page">
     <header class="site-header account-header">
@@ -18,20 +27,27 @@
         <span><strong>Attenor</strong><small>Collaborative</small></span>
       </a>
       <nav class="site-nav" aria-label="Account navigation">
-        <a href="/">Home</a>
+        <a href="/assessments">Private Client Portal</a>
         <a href="/impact" aria-current="page">Impact</a>
+        <a href="/assessments?view=benchmarks" data-impact-permission="benchmarks" hidden>Benchmark dashboard</a>
+        <a href="/coherence" data-impact-permission="leadership" hidden>Leadership check</a>
+        <a href="/facilitator" data-impact-permission="facilitator" hidden>Facilitator Workspace</a>
       </nav>
     </header>
     <main class="account-main">
       <div class="impact-heading">
-        <p class="eyebrow">Private client library</p>
+        <p class="eyebrow">Private Client Portal · Impact</p>
         <h1>Your impact documents.</h1>
         <p>These materials are specific to your account and are available only while you are signed in.</p>
       </div>
       <div class="impact-toolbar" id="impactToolbar" hidden>
         <p>Signed in as <strong id="accountName"></strong></p>
-        <a class="download-link" href="/assessments">Assessment Studio &rarr;</a>
+        <a class="download-link" href="/assessments">Portal overview</a>
         <button class="button primary" id="logoutButton" type="button">Sign out</button>
+      </div>
+      <div class="impact-account-picker" id="impactAccountPickerWrap" hidden>
+        <label for="impactAccountPicker">Client document account</label>
+        <select id="impactAccountPicker"><option value="">Choose a client account</option></select>
       </div>
       <p class="account-status" id="impactStatus" role="status">Confirming access…</p>
       <section class="document-grid" id="documentGrid" aria-label="Your documents"></section>

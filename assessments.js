@@ -5,17 +5,9 @@
   const main = document.querySelector("#main");
   const breadcrumb = document.querySelector("#breadcrumb");
   const path = window.location.pathname.replace(/\/$/, "") || "/";
-  const dimensions = [
-    { name: "Strategic Clarity", description: "Our team shares a clear understanding of our priorities, the outcomes we are working toward, and why they matter.", prompt: "What tells you that the strategy is clear—or that it needs more clarity?" },
-    { name: "Leadership Alignment", description: "Our leaders share ownership of the strategy and reinforce consistent priorities through their decisions and actions.", prompt: "Where do you see leaders working in alignment? Where do perspectives or actions differ?" },
-    { name: "Enabling Conditions", description: "Our structures, resources, time, and working environment support the work we are asking people to do.", prompt: "Which conditions help the strategy succeed? Which conditions get in the way?" },
-    { name: "Capacity Building", description: "Our team has the knowledge, skills, and ongoing support needed to translate priorities into effective practice.", prompt: "What capabilities are in place, and where is additional learning or support needed?" },
-    { name: "Data Use", description: "Our team uses relevant evidence to understand progress, learn together, and adjust decisions.", prompt: "How does evidence shape your team's conversations and next steps?" },
-    { name: "Community Engagement", description: "Students, families, staff, and community partners have meaningful opportunities to inform and contribute to our work.", prompt: "Whose perspectives are shaping the work? Whose voices need more space?" },
-    { name: "Accountability Systems", description: "Responsibilities, expectations, and ways of reviewing progress are clear and support shared follow-through.", prompt: "How do you know who owns the work and whether commitments are being met?" },
-    { name: "Foresight Readiness", description: "Our team considers emerging changes and prepares for the future while making decisions today.", prompt: "What signals or future possibilities are informing your team's planning?" },
-  ];
-  const anchors = ["Not yet in place", "Emerging", "Developing", "Established", "Consistent"];
+  const calibration = window.CoherenceV2;
+  const dimensions = calibration.sections;
+  let calibrationAnswers = Object.fromEntries(dimensions.flatMap(section => section.fields.map(field => [field.id, field.multiple ? [] : ""])));
   const icons = {
     target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     book: '<path d="m3 7 9-4 9 4-9 4-9-4Z M6 9v7c4 3 8 3 12 0V9 M21 7v9"/>',
@@ -32,8 +24,8 @@
   let mode = "preview";
   let storageMode = "memory";
   let authorized = false;
-  let ratings = dimensions.map(() => ({ score: null, explanation: "" }));
   let step = 0;
+  let narrativeStep = 0;
   let submissionId = crypto.randomUUID();
   let questions = [];
   let answers = {};
@@ -53,6 +45,7 @@
   function routeFor(item) { return item.type === "benchmark" && item.slug === `benchmark-${item.benchmark}` ? `/benchmark-${item.benchmark}` : `/coherence/${encodeURIComponent(item.slug)}`; }
   function fullUrl(item) { return `${window.location.origin}${routeFor(item)}`; }
   function setView(content, title, nav) {
+    document.body?.classList?.toggle("coherence-mode", title === "Your calibration");
     main.innerHTML = content;
     breadcrumb.textContent = title;
     document.title = `${title} | Attenor Collaborative`;
@@ -117,9 +110,13 @@
     return result;
   }
 
+  function permissions() {
+    return portalIdentity?.permissions || (portalIdentity?.role === "facilitator" ? { facilitator: true, impact: true, benchmarks: true, leadership: true } : {});
+  }
+  function accessDenied() { fail("Your account is not assigned access to this area. Open your portal overview to see your organization’s services.", "This area is not assigned to your account."); }
   function updatePortalShell() {
-    document.querySelectorAll("[data-facilitator-only]").forEach((item) => { item.hidden = false; });
-    document.querySelector("#portalRole").textContent = "Facilitator portal";
+    document.querySelectorAll("[data-permission]").forEach(item => { item.hidden = !permissions()[item.dataset.permission]; });
+    document.querySelector("#portalRole").textContent = permissions().facilitator ? "Admin view" : `${portalIdentity.profile?.displayName || 'Client'} · Client view`;
     const signout = document.querySelector("#portalSignout");
     signout.hidden = false;
     signout.onclick = async () => {
@@ -135,38 +132,77 @@
       if (!portalIdentity.authenticated) { window.location.replace(portalIdentity.waymanEntry ? "/wayman" : `/portal?next=${encodeURIComponent(path)}`); return; }
       updatePortalShell();
       if (path === "/profile") { window.location.replace("/wayman"); return; }
-      if (path === "/facilitator") return openAdmin();
-      if (path === "/coherence") return renderCodeEntry();
+      if (path === "/facilitator") return permissions().facilitator ? openAdmin() : accessDenied();
+      if (path === "/coherence") return permissions().leadership ? renderCodeEntry() : accessDenied();
       if (path.startsWith("/coherence/")) {
         const slug = path.slice("/coherence/".length);
+        if (!permissions().leadership || (!permissions().facilitator && !portalIdentity.sessionSlugs?.includes(slug))) return accessDenied();
         return /^[a-z0-9][a-z0-9-]{0,79}$/.test(slug) ? openSession(slug) : fail("Please use the complete link from your facilitator.");
       }
       if (/^\/benchmark-(?:[1-9]|1\d|2[0-2])$/.test(path)) { window.location.replace(path); return; }
+      if (new URLSearchParams(window.location.search).get("view") === "benchmarks") return permissions().benchmarks ? openClientDashboard() : accessDenied();
       const result = await api("session?catalog=1");
       catalog = result.sessions || [];
       mode = result.mode;
       const leadershipSession = catalog.find((item) => item.type === "leadership" && item.status === "open");
       if (leadershipSession) document.querySelector('[data-nav="leadership"]').href = routeFor(leadershipSession);
-      renderHub();
+      if (permissions().facilitator) renderHub(); else renderClientHub();
     } catch (error) {
       if (error.status === 401 || error.status === 403) { window.location.replace("/portal"); return; }
       fail(error.message, "We couldn’t open your portal yet.");
     }
   }
 
+  function renderClientHub() {
+    const services = permissions();
+    const assigned = catalog.filter(item => item.type === "leadership");
+    const clientName = portalIdentity.profile?.displayName || "your team";
+    const cards = [];
+    if (services.impact) cards.push(`<article class="tool-card"><p class="eyebrow">Your organization’s library</p><h2>Impact reports</h2><p>Open the private reports and documents prepared for your organization.</p><a class="button secondary" href="/impact">Open Impact</a></article>`);
+    if (services.benchmarks) cards.push(`<article class="tool-card"><p class="eyebrow">Student progress</p><h2>Benchmark dashboard</h2><p>Review your school’s saved benchmark responses. Your school’s leadership team and teachers share this view.</p><a class="button secondary" href="/assessments?view=benchmarks">View benchmark dashboard</a></article>`);
+    if (services.leadership) cards.push(`<article class="tool-card"><p class="eyebrow">Discover · Design · Decode · Deploy</p><h2>Leadership Coherence Check</h2><p>Record the ratings and conclusions from the eight sections of your completed in-person workshop.</p>${assigned.length ? assigned.map(item => `<div class="client-assignment"><strong>${esc(item.name)}</strong><p>${esc(item.organization)}</p>${item.status === 'open' ? `<a class="button secondary" href="${esc(routeFor(item))}">Open my check</a>` : '<span class="pill neutral">Session closed</span>'}</div>`).join('') : '<p class="empty-state">Your facilitator will assign a session when it is ready.</p>'}</article>`);
+    setView(`${notice()}<div class="page-heading"><div><p class="eyebrow">Private client portal</p><h1>Welcome, ${esc(clientName)}.</h1><p>Your organization’s services, together in one place.</p></div></div><div class="tool-grid client-service-grid">${cards.join('') || '<p class="empty-state">No services have been assigned yet. Contact Attenor for help.</p>'}</div>`, "Overview", "assessments");
+  }
+  async function openClientDashboard() {
+    try {
+      const result = await api(permissions().facilitator ? "admin" : "client");
+      mode = result.mode;
+      const sessions = result.sessions || [];
+      renderClientDashboard(sessions);
+    } catch (error) {
+      if (error.status === 401) { window.location.replace("/portal"); return; }
+      if (error.status === 403) return accessDenied();
+      fail(error.message, "The benchmark dashboard is unavailable.");
+    }
+  }
+  function renderClientDashboard(sessions) {
+    const benchmarkSessions = sessions.filter(item => item.type === "benchmark");
+    const selected = benchmarkSessions.find(item => item.slug === selectedSlug) || benchmarkSessions[0];
+    selectedSlug = selected?.slug || "";
+    setView(`${notice()}<div class="page-heading"><div><p class="eyebrow">${esc(portalIdentity.profile?.organization || 'School progress')} · Private adult access</p><h1>Benchmark dashboard.</h1><p>Leadership and teachers share the same school results. Students use their direct assessment links.</p></div><button class="button small secondary" id="refreshClient" type="button">Refresh results</button></div>${benchmarkSessions.length ? `<div class="admin-toolbar"><div class="field session-picker"><label for="clientSessionPicker">Viewing benchmark</label><select id="clientSessionPicker">${benchmarkSessions.map(item => `<option value="${esc(item.slug)}" ${item.slug === selectedSlug ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></div></div><div class="stat-row"><div class="stat-card"><span>Responses received</span><strong>${selected.responseCount ?? '—'}</strong><small>This benchmark</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.benchmark}</strong><small>Grade 5 science</small></div></div>${analyticsPanel(selected)}<div class="join-strip"><div><h3>Student assessment link</h3><p>Share this benchmark’s direct link with your students.</p></div><a class="text-link" href="${esc(routeFor(selected))}" target="_blank" rel="noopener">Open student assessment</a></div>` : '<div class="empty-state">No benchmark results are connected to this account yet. Attenor will make them available when the data connection is ready.</div>'}`, "Benchmark dashboard", "wayman");
+    document.querySelector('#refreshClient').addEventListener('click', openClientDashboard);
+    document.querySelector('#clientSessionPicker')?.addEventListener('change', event => { selectedSlug = event.currentTarget.value; renderClientDashboard(sessions); });
+  }
+
   function renderHub() {
     setView(`<div class="page-heading"><div><p class="eyebrow">A little reflection. A clearer path forward.</p><h1>Welcome to the studio.</h1><p>A shared space to pause, understand, and move forward together.</p></div><span class="date-stamp">ATTENOR COLLABORATIVE</span></div>
       <section class="hero-panel" aria-labelledby="heroTitle"><div class="hero-copy"><p class="eyebrow">Perspective is where progress begins</p><h2 id="heroTitle">Individual voices.<br><em>Shared understanding.</em></h2><p>Bring your perspective to the bigger picture. Our assessments help teams and learners see where they are—and what comes next.</p></div><div class="hero-illustration" aria-hidden="true"><div class="orbit"></div><div class="orbit"></div><div class="orbit"></div><div class="orbit-center">ac</div><span class="orbit-dot"></span><span class="orbit-dot second"></span><span class="orbit-cross">+</span></div></section>
       <div class="facilitator-prompt"><span class="tool-icon">${icon("target")}</span><div><p class="eyebrow">Start with your perspective</p><h2>Your team’s clarity starts with you.</h2><p>Complete the Leadership Coherence Check before reviewing your team’s results.</p></div><a class="button" href="${esc(routeFor(catalog.find((item) => item.type === "leadership" && item.status === "open") || {type: "leadership", slug: "leadership-demo"}))}">Complete my reflection <span aria-hidden="true">→</span></a></div><div class="section-label"><h2>Find your starting point</h2><span>Two pathways. One purpose: progress.</span></div>
-      <div class="tool-grid"><article class="tool-card" id="leadership"><div class="tool-card-top"><span class="tool-icon">${icon("target")}</span><span class="pill">For leadership teams</span></div><p class="eyebrow">Reflect · Align · Lead</p><h3>Leadership Coherence Check</h3><p>Explore how your team sees its strategy, capacity, and readiness for what’s next. Eight dimensions to start a more meaningful conversation.</p><div class="tool-meta"><span>${icon("target")}8 dimensions</span><span>${icon("people")}5–15 participants</span><span>${icon("lock")}Password access</span></div><div class="tool-card-footer"><a class="text-link" href="/coherence">Join your team’s session <span aria-hidden="true">→</span></a><span class="mini-label">Individual reflection</span></div></article>
+      <div class="tool-grid"><article class="tool-card" id="leadership"><div class="tool-card-top"><span class="tool-icon">${icon("target")}</span><span class="pill">For leadership teams</span></div><p class="eyebrow">Reflect · Align · Lead</p><h3>Leadership Coherence Check</h3><p>Explore how your team sees its strategy, capacity, and readiness for what’s next. Eight sections for individual reflection, team calibration, and implementation planning.</p><div class="tool-meta"><span>${icon("target")}8 sections</span><span>${icon("people")}5–15 participants</span><span>${icon("lock")}Password access</span></div><div class="tool-card-footer"><a class="text-link" href="/coherence">Join your team’s session <span aria-hidden="true">→</span></a><span class="mini-label">Individual reflection</span></div></article>
       <article class="tool-card" id="wayman"><div class="tool-card-top"><span class="tool-icon terra">${icon("book")}</span><span class="pill warm">For students</span></div><p class="eyebrow">Wayman Academy of Arts</p><h3>Small steps. Growing minds.</h3><p>Weekly science benchmarks that help students show what they know and help teachers understand where learning goes next.</p><div class="tool-meta"><span>${icon("book")}Grade 5 science</span><span>${icon("clock")}Weekly benchmarks</span></div><div class="tool-card-footer"><a class="text-link" href="/wayman" target="_blank" rel="noopener">Open Wayman benchmarks <span aria-hidden="true">→</span></a><span class="mini-label">2026–2027</span></div></article></div>
       <div class="join-strip"><span class="tool-icon">${icon("link")}</span><div><h3>Have a session link or code?</h3><p>Your facilitator or teacher will share everything you need to begin.</p></div><a href="/coherence" class="text-link">Enter session code <span aria-hidden="true">→</span></a></div>
       <section class="benchmarks-section" id="benchmarkList"><div class="section-label"><h2>Wayman Academy of Arts</h2><span>Separate student assessment site</span></div><div class="join-strip"><div><h3>Science benchmarks 1–22</h3><p>Students begin with their assigned number and teacher’s name. Available benchmarks can be completed at any time.</p></div><a class="text-link" href="/wayman" target="_blank" rel="noopener">Open Wayman benchmarks ↗</a></div></section>`, "Overview", "assessments");
     if (window.location.hash) requestAnimationFrame(() => document.querySelector(window.location.hash === "#wayman" ? "#wayman" : window.location.hash === "#leadership" ? "#leadership" : "#benchmarkList")?.scrollIntoView());
   }
 
+  async function renderAssignedChecks() {
+    try { const result = await api("session?catalog=1"); catalog = result.sessions || []; mode = result.mode; renderClientHub(); }
+    catch (error) { fail(error.message); }
+  }
+
   function renderCodeEntry() {
-    setView(`<a href="/assessments" class="back-link">← Back to overview</a><section class="entry-layout"><div class="entry-story"><p class="eyebrow">Leadership Coherence Check</p><h1>A shared strategy starts with your perspective.</h1><p class="entry-description">Make space for an honest reflection on the work you are leading together.</p><ul class="entry-details"><li>${icon("target")}Eight dimensions of leadership coherence</li><li>${icon("people")}One team. Multiple perspectives.</li><li>${icon("lock")}Access with your session code and password</li></ul><p class="entry-quote">“From strategy in our heads to strategy we can lead together.”</p></div><div class="entry-form-area"><p class="eyebrow">Your team’s space</p><h2>Let’s find your session.</h2><p>Enter the session code from your facilitator. You’ll enter your shared password on the next screen.</p><form id="codeForm"><div class="field"><label for="sessionCode">Session code</label><input id="sessionCode" name="sessionCode" placeholder="e.g. leadership-demo" maxlength="80" pattern="[a-z0-9][a-z0-9-]{0,79}" required autocomplete="off" autocapitalize="none" spellcheck="false"><p class="helper">Use the code at the end of your team’s session link.</p></div><button class="button full" type="submit">Find my session <span aria-hidden="true">→</span></button><p class="status-message" id="codeStatus" role="status"></p></form><p class="form-note">Don’t have a code? Check with your facilitator.</p></div></section>`, "Join a session", "leadership");
+    if (!permissions().facilitator) return renderAssignedChecks();
+    setView(`<a href="/assessments" class="back-link">← Back to overview</a><section class="entry-layout"><div class="entry-story"><p class="eyebrow">Leadership Coherence Check</p><h1>A shared strategy starts with your perspective.</h1><p class="entry-description">Make space for an honest reflection on the work you are leading together.</p><ul class="entry-details"><li>${icon("target")}Eight sections of reflection and team calibration</li><li>${icon("people")}One team. Multiple perspectives.</li><li>${icon("lock")}Access with your session code and password</li></ul><p class="entry-quote">“From strategy in our heads to strategy we can lead together.”</p></div><div class="entry-form-area"><p class="eyebrow">Your team’s space</p><h2>Let’s find your session.</h2><p>Enter the session code from your facilitator. You’ll enter your shared password on the next screen.</p><form id="codeForm"><div class="field"><label for="sessionCode">Session code</label><input id="sessionCode" name="sessionCode" placeholder="e.g. leadership-demo" maxlength="80" pattern="[a-z0-9][a-z0-9-]{0,79}" required autocomplete="off" autocapitalize="none" spellcheck="false"><p class="helper">Use the code at the end of your team’s session link.</p></div><button class="button full" type="submit">Find my session <span aria-hidden="true">→</span></button><p class="status-message" id="codeStatus" role="status"></p></form><p class="form-note">Don’t have a code? Check with your facilitator.</p></div></section>`, "Join a session", "leadership");
     document.querySelector("#codeForm").addEventListener("submit", (event) => {
       event.preventDefault();
       const code = document.querySelector("#sessionCode").value.trim();
@@ -199,7 +235,7 @@
   function renderAccess() {
     const leadership = session.type === "leadership";
     const needsPassword = !authorized;
-    setView(`<a href="/assessments" class="back-link">← Back to overview</a>${notice()}<section class="entry-layout"><div class="entry-story"><p class="eyebrow">${leadership ? "Leadership Coherence Check" : "Wayman Academy of Arts · Grade 5"}</p><h1>${leadership ? "Your perspective.<br>Our next step forward." : `Science.<br>A little curiosity goes a long way.`}</h1><p class="entry-description">${leadership ? "Reflect on eight dimensions of your team’s work. Share an honest rating and a brief example for each to help shape your next conversation." : "Take your time, read each question carefully, and choose the answer that makes the most sense to you."}</p><ul class="entry-details">${leadership ? `<li>${icon("target")}Eight dimensions · A 1–5 rating for each</li><li>${icon("people")}Individual responses for a shared conversation</li><li>${icon("lock")}No individual account required</li>` : `<li>${icon("book")}Benchmark ${session.benchmark} · Week ${session.benchmark}</li><li>${icon("clock")}Work at your own pace</li><li>${icon("lock")}Use the student code your teacher gave you</li>`}</ul><p class="entry-quote">${leadership ? "“From strategy in our heads to strategy we can lead together.”" : "Every question is a chance to show what you know."}</p></div><div class="entry-form-area"><p class="eyebrow">${esc(session.organization)}</p><h2>${leadership ? "Welcome to your session." : "Before you begin."}</h2><p>${leadership ? `${esc(session.name)}<br>Enter the shared password from your facilitator to begin.` : "Enter your session password, student code, and teacher’s name. Your teacher can help if you’re missing anything."}</p><form id="accessForm">${needsPassword ? passwordField() : ""}${leadership ? "" : '<div class="field"><label for="studentCode">Student code</label><input id="studentCode" name="studentCode" placeholder="e.g. W5-001" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required></div><div class="field"><label for="teacherName">Teacher’s name</label><input id="teacherName" name="teacherName" placeholder="e.g. Ms. Rivera" maxlength="120" autocomplete="off" required></div>'}<button class="button full" type="submit">${leadership ? "Begin my reflection" : "Start my assessment"} <span aria-hidden="true">→</span></button><p class="status-message" id="accessStatus" role="status"></p></form><p class="form-note">${leadership ? "No names are collected. Avoid identifying details in your examples." : "Use your student code, rather than your full name."}</p></div></section>${leadership ? `<div class="section-label"><h2>A look at the eight dimensions</h2><span>Room for every perspective.</span></div><div class="dimension-grid">${dimensions.map((dimension, index) => `<div class="dimension-chip"><span>${String(index + 1).padStart(2, "0")}</span>${dimension.name}</div>`).join("")}</div>` : ""}`, leadership ? "Leadership Coherence Check" : `Benchmark ${session.benchmark}`, leadership ? "leadership" : "wayman");
+    setView(`<a href="/assessments" class="back-link">← Back to overview</a>${notice()}<section class="entry-layout"><div class="entry-story"><p class="eyebrow">${leadership ? "Leadership Coherence Check" : "Wayman Academy of Arts · Grade 5"}</p><h1>${leadership ? "Your perspective.<br>Our next step forward." : `Science.<br>A little curiosity goes a long way.`}</h1><p class="entry-description">${leadership ? "Use your completed workshop guide to record the calibration, leadership ratings, conditions, and next steps from your in-person session." : "Take your time, read each question carefully, and choose the answer that makes the most sense to you."}</p><ul class="entry-details">${leadership ? `<li>${icon("target")}Eight sections · Discover, Design, Decode, Deploy</li><li>${icon("people")}Individual responses for a shared conversation</li><li>${icon("lock")}No individual account required</li>` : `<li>${icon("book")}Benchmark ${session.benchmark} · Week ${session.benchmark}</li><li>${icon("clock")}Work at your own pace</li><li>${icon("lock")}Use the student code your teacher gave you</li>`}</ul><p class="entry-quote">${leadership ? "“From strategy in our heads to strategy we can lead together.”" : "Every question is a chance to show what you know."}</p></div><div class="entry-form-area"><p class="eyebrow">${esc(session.organization)}</p><h2>${leadership ? "Welcome to your session." : "Before you begin."}</h2><p>${leadership ? `${esc(session.name)}<br>Enter the shared password from your facilitator to begin.` : "Enter your session password, student code, and teacher’s name. Your teacher can help if you’re missing anything."}</p><form id="accessForm">${needsPassword ? passwordField() : ""}${leadership ? "" : '<div class="field"><label for="studentCode">Student code</label><input id="studentCode" name="studentCode" placeholder="e.g. W5-001" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required></div><div class="field"><label for="teacherName">Teacher’s name</label><input id="teacherName" name="teacherName" placeholder="e.g. Ms. Rivera" maxlength="120" autocomplete="off" required></div>'}<button class="button full" type="submit">${leadership ? "Begin my reflection" : "Start my assessment"} <span aria-hidden="true">→</span></button><p class="status-message" id="accessStatus" role="status"></p></form><p class="form-note">${leadership ? "No names are collected. Avoid identifying details in your examples." : "Use your student code, rather than your full name."}</p></div></section>${leadership ? `<div class="section-label"><h2>A look at the eight sections</h2><span>Room for every perspective.</span></div><div class="dimension-grid">${dimensions.map((dimension, index) => `<div class="dimension-chip"><span>${String(index + 1).padStart(2, "0")}</span>${dimension.name}</div>`).join("")}</div>` : ""}`, leadership ? "Leadership Coherence Check" : `Benchmark ${session.benchmark}`, leadership ? "leadership" : "wayman");
     bindPassword();
     document.querySelector("#accessForm").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -222,52 +258,92 @@
     });
   }
 
-  function draftKey() { return `attenor-coherence-draft:${session.slug}`; }
+  function draftKey() { return `attenor-coherence-${calibration.format}-draft:${session.slug}`; }
   function saveDraft() {
-    try { sessionStorage.setItem(draftKey(), JSON.stringify({ ratings, step, submissionId })); } catch { /* The form also works with storage disabled. */ }
+    try { sessionStorage.setItem(draftKey(), JSON.stringify({ version: 2, format: calibration.format, answers: calibrationAnswers, step, narrativeStep, submissionId })); } catch { /* Storage is optional. */ }
   }
   function restoreDraft() {
     try {
       const draft = JSON.parse(sessionStorage.getItem(draftKey()));
-      if (draft && Array.isArray(draft.ratings) && draft.ratings.length === 8 && draft.ratings.every((rating) => rating && (rating.score === null || (Number.isInteger(rating.score) && rating.score >= 1 && rating.score <= 5)) && typeof rating.explanation === "string" && rating.explanation.length <= 1500)) {
-        ratings = draft.ratings;
-        step = Number.isInteger(draft.step) && draft.step >= 0 && draft.step <= 8 ? draft.step : 0;
-        if (/^[0-9a-f-]{36}$/i.test(draft.submissionId || "")) submissionId = draft.submissionId;
+      if (draft?.version !== 2 || draft.format !== calibration.format || !draft.answers || typeof draft.answers !== "object") return;
+      for (const f of dimensions.flatMap(section => section.fields)) {
+        const value = draft.answers[f.id];
+        if (f.multiple) {
+          if (Array.isArray(value) && value.every(item => typeof item === 'string' && f.options.includes(item)) && new Set(value).size === value.length) calibrationAnswers[f.id] = [...value];
+        } else if (typeof value === "string" && value.length <= 1000 && (!f.options || !value || f.options.includes(value))) calibrationAnswers[f.id] = value;
       }
+      step = Number.isInteger(draft.step) && draft.step >= 0 && draft.step <= 8 ? draft.step : 0;
+      narrativeStep = Number.isInteger(draft.narrativeStep) && draft.narrativeStep >= 0 && draft.narrativeStep <= 2 ? draft.narrativeStep : 0;
+      if (/^[0-9a-f-]{36}$/i.test(draft.submissionId || "")) submissionId = draft.submissionId;
     } catch { /* Start with a clean form if a draft cannot be read. */ }
   }
-  function isComplete(rating) { return rating.score !== null && !!rating.explanation.trim(); }
+  function sectionComplete(index) { return calibration.errors(calibrationAnswers, index).length === 0; }
   function stepNav() {
-    return `<nav class="step-nav" aria-label="Reflection dimensions">${dimensions.map((dimension, index) => `<button type="button" class="step-button ${isComplete(ratings[index]) ? "complete" : ""}" data-step="${index}" ${step === index ? 'aria-current="step"' : ""} aria-label="${index + 1}. ${dimension.name}${isComplete(ratings[index]) ? ", complete" : ""}"><span>${isComplete(ratings[index]) ? "✓" : String(index + 1).padStart(2, "0")}</span>${dimension.name}</button>`).join("")}</nav>`;
+    return `<nav class="step-nav" aria-label="Calibration sections">${dimensions.map((section, index) => `<button type="button" class="step-button ${sectionComplete(index) ? "complete" : ""}" data-step="${index}" ${step === index ? 'aria-current="step"' : ""}><span>${sectionComplete(index) ? "✓" : String(index + 1).padStart(2, "0")}</span>${section.name}</button>`).join("")}</nav>`;
   }
   function leadershipFrame(content) {
-    const completed = ratings.filter(isComplete).length;
-    setView(`${notice()}<div class="participant-heading"><p class="eyebrow">${esc(session.organization)} · Individual reflection</p><h1>Leadership Coherence Check</h1><p>Rate what you see today. Your experience is the starting point.</p></div><div class="progress-meta"><span>${step === 8 ? "Review your reflection" : `Dimension ${step + 1} of 8`}</span><span>${completed} of 8 complete</span></div><div class="progress-track" role="progressbar" aria-label="Completed dimensions" aria-valuenow="${completed}" aria-valuemin="0" aria-valuemax="8"><div class="progress-fill" style="width:${completed / 8 * 100}%"></div></div><div class="assessment-layout">${stepNav()}<section class="question-panel">${content}</section></div><p class="draft-note">Your draft stays in this browser tab until you submit or close the tab. Avoid identifying details.</p>`, "Your reflection", "leadership");
-    document.querySelectorAll("[data-step]").forEach((button) => button.addEventListener("click", () => { step = Number(button.dataset.step); saveDraft(); renderLeadership(); focusMain(); }));
+    const completed = dimensions.filter((_, i) => sectionComplete(i)).length;
+    setView(`<div class="coherence-page">${notice()}<header class="coherence-heading"><div><p class="eyebrow">${esc(session.organization)} · Workshop results</p><h1>Leadership Coherence Check</h1></div><p>Record the ratings and conclusions from your in-person session.</p></header><div class="coherence-progress"><div class="progress-meta"><span>${step === 8 ? "Review your entries" : `Section ${String(step + 1).padStart(2, '0')} of 08`}</span><span>${completed} of 8 complete</span></div><div class="progress-track" role="progressbar" aria-label="Completed sections" aria-valuenow="${completed}" aria-valuemin="0" aria-valuemax="8"><div class="progress-fill" style="width:${completed / 8 * 100}%"></div></div></div><div class="coherence-layout">${stepNav()}<section class="question-panel coherence-sheet">${content}</section></div><p class="coherence-draft-note">Draft saved in this tab. Use roles for owners and avoid identifying details.</p></div>`, "Your calibration", "leadership");
+    document.querySelectorAll("[data-step]").forEach(button => button.addEventListener("click", () => { step = Number(button.dataset.step); saveDraft(); renderLeadership(); focusMain(); }));
   }
   function renderLeadership() {
     if (step === 8) return renderLeadershipReview();
-    const dimension = dimensions[step];
-    const rating = ratings[step];
-    leadershipFrame(`<p class="eyebrow">Dimension ${String(step + 1).padStart(2, "0")}</p><h2 id="dimensionTitle">${dimension.name}</h2><p class="question-description">${dimension.description}</p><form id="reflectionForm"><fieldset class="rating-fieldset"><legend>How true is this for your team today?</legend><div class="rating-options">${anchors.map((anchor, index) => `<label class="rating-option"><input type="radio" name="rating" value="${index + 1}" ${rating.score === index + 1 ? "checked" : ""} required><span class="rating-box"><strong>${index + 1}</strong><small>${anchor}</small></span></label>`).join("")}</div><div class="rating-ends"><span>Not yet in place</span><span>Consistently in practice</span></div></fieldset><div class="field"><label for="explanation">What led you to this rating?</label><textarea id="explanation" name="explanation" placeholder="${esc(dimension.prompt)}" maxlength="1500" required>${esc(rating.explanation)}</textarea><p class="helper">A brief explanation or example is enough. <span id="characterCount">${rating.explanation.length}</span>/1,500 characters</p></div><p class="status-message" id="reflectionStatus" role="status"></p><div class="assessment-actions"><button type="button" class="button secondary" id="previousDimension" ${step === 0 ? "disabled" : ""}>← Back</button><button class="button" type="submit">${step === 7 ? "Review my reflection" : "Next dimension"} <span aria-hidden="true">→</span></button></div></form>`);
-    const explanation = document.querySelector("#explanation");
-    explanation.addEventListener("input", () => { ratings[step].explanation = explanation.value; document.querySelector("#characterCount").textContent = explanation.value.length; saveDraft(); });
-    document.querySelectorAll('input[name="rating"]').forEach((input) => input.addEventListener("change", () => { ratings[step].score = Number(input.value); saveDraft(); }));
-    document.querySelector("#previousDimension").addEventListener("click", () => { step--; saveDraft(); renderLeadership(); focusMain(); });
-    document.querySelector("#reflectionForm").addEventListener("submit", (event) => {
+    const section = dimensions[step];
+    leadershipFrame(`<header class="coherence-section-heading"><p class="eyebrow">${section.stage}</p><h2>${section.title}</h2><p class="question-description">${section.intro}</p></header><form id="reflectionForm" novalidate>${window.CoherenceUI.renderSection(step, calibrationAnswers, calibration, esc)}<div class="coherence-actions"><p class="status-message" id="reflectionStatus" role="alert"></p><div class="assessment-actions"><button type="button" class="button secondary" id="previousDimension" ${step === 0 ? 'disabled' : ''}>Back</button><button class="button" type="submit">${step === 7 ? 'Review my entries' : 'Next section'}</button></div></div></form>`);
+    const form = document.querySelector('#reflectionForm');
+    const narrativeTabs = [...form.querySelectorAll('[data-narrative-tab]')];
+    function activateNarrative(index, focus = false) {
+      narrativeStep = index;
+      narrativeTabs.forEach(button => {
+        const active = Number(button.dataset.narrativeTab) === index;
+        button.setAttribute('aria-selected', String(active));
+        button.tabIndex = active ? 0 : -1;
+        if (active && focus) button.focus();
+      });
+      form.querySelectorAll('[data-narrative-panel]').forEach(panel => { panel.hidden = Number(panel.dataset.narrativePanel) !== index; });
+    }
+    narrativeTabs.forEach(button => {
+      button.addEventListener('click', () => { activateNarrative(Number(button.dataset.narrativeTab)); saveDraft(); });
+      button.addEventListener('keydown', event => {
+        const index = Number(button.dataset.narrativeTab);
+        const next = event.key === 'ArrowRight' ? (index + 1) % 3 : event.key === 'ArrowLeft' ? (index + 2) % 3 : event.key === 'Home' ? 0 : event.key === 'End' ? 2 : null;
+        if (next === null) return;
+        event.preventDefault(); activateNarrative(next, true); saveDraft();
+      });
+    });
+    if (step === 3) activateNarrative(narrativeStep);
+    form.addEventListener('input', event => {
+      if (!Object.hasOwn(calibrationAnswers, event.target.name)) return;
+      calibrationAnswers[event.target.name] = event.target.type === 'checkbox' ? [...form.querySelectorAll(`input[name="${event.target.name}"]:checked`)].map(input => input.value) : event.target.value; saveDraft();
+      if (event.target.name === 'alignment') { const output = form.querySelector('[data-alignment-output]'); if (output) output.textContent = `${event.target.value} / 5 · ${calibration.alignmentLabels[Number(event.target.value) - 1]}`; }
+    });
+    document.querySelectorAll('[data-clear]').forEach(button => button.addEventListener('click', () => { calibrationAnswers[button.dataset.clear] = dimensions[step].fields.find(field => field.id === button.dataset.clear)?.multiple ? [] : ''; saveDraft(); renderLeadership(); }));
+    document.querySelector('#previousDimension').addEventListener('click', () => { step--; saveDraft(); renderLeadership(); focusMain(); });
+    form.addEventListener('submit', event => {
       event.preventDefault();
-      if (!isComplete(ratings[step])) { document.querySelector("#reflectionStatus").textContent = "Choose a rating and add a brief explanation before continuing."; explanation.focus(); return; }
+      const issues = calibration.errors(calibrationAnswers, step);
+      form.querySelectorAll('[aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
+      if (issues.length) {
+        document.querySelector('#reflectionStatus').textContent = 'Complete the highlighted fields. If you add an optional narrative or priority move, complete all of its fields.';
+        issues.forEach(id => form.querySelectorAll(`[name="${id}"]`).forEach(input => input.setAttribute('aria-invalid', 'true')));
+        if (step === 3 && /[0-2]$/.test(issues[0])) activateNarrative(Number(issues[0].slice(-1)));
+        form.querySelector(`[name="${issues[0]}"]`)?.focus(); return;
+      }
       step++; saveDraft(); renderLeadership(); focusMain();
     });
   }
+  function calibrationReview(answers, format = calibration.format) {
+    const reviewSections = format === calibration.format ? dimensions : calibration.legacySections;
+    return reviewSections.map((section, index) => `<details class="calibration-review"><summary>${esc(section.name)}</summary>${section.fields.filter(f => Array.isArray(answers[f.id]) ? answers[f.id].length : answers[f.id]).map(f => `<div class="calibration-answer"><strong>${esc(f.label)}</strong><p>${esc(f.id === "alignment" && format === calibration.format ? `${answers[f.id]} / 5 · ${calibration.alignmentLabels[Number(answers[f.id]) - 1]}` : Array.isArray(answers[f.id]) ? answers[f.id].join(", ") : answers[f.id])}</p></div>`).join('')}</details>`).join('');
+  }
   function renderLeadershipReview() {
-    const incomplete = ratings.findIndex((rating) => !isComplete(rating));
-    leadershipFrame(`<p class="eyebrow">One last look</p><h2>Make sure it feels like you.</h2><p class="question-description">Review your ratings and explanations before sharing your reflection with the session.</p>${dimensions.map((dimension, index) => `<div class="review-item"><span class="review-score">${ratings[index].score || "—"}</span><div><strong>${dimension.name}</strong><p>${esc(ratings[index].explanation || "Add your explanation.")}</p></div><button class="text-link" type="button" data-edit="${index}">Edit<span class="sr-only"> ${dimension.name}</span></button></div>`).join("")}<p class="status-message" id="submitStatus" role="status">${incomplete >= 0 ? "Some dimensions still need a rating and explanation." : ""}</p><div class="assessment-actions"><button class="button secondary" id="backToReflection" type="button">← Back</button><button class="button" id="submitReflection" type="button">${incomplete >= 0 ? "Finish my reflection" : "Submit my reflection"} <span aria-hidden="true">→</span></button></div>`);
-    document.querySelectorAll("[data-edit]").forEach((button) => button.addEventListener("click", () => { step = Number(button.dataset.edit); saveDraft(); renderLeadership(); focusMain(); }));
-    document.querySelector("#backToReflection").addEventListener("click", () => { step = 7; renderLeadership(); focusMain(); });
-    document.querySelector("#submitReflection").addEventListener("click", async (event) => {
+    const incomplete = dimensions.findIndex((_, index) => !sectionComplete(index));
+    leadershipFrame(`<p class="eyebrow">One last look</p><h2>Review your calibration.</h2><p class="question-description">Check the ratings and conclusions recorded from your completed workshop before submitting.</p>${dimensions.map((section, index) => `<div class="calibration-review-heading"><strong>${esc(section.name)}</strong><span>${sectionComplete(index) ? 'Complete' : 'Needs attention'}</span><button class="text-link" type="button" data-edit="${index}">Edit<span class="sr-only"> ${esc(section.name)}</span></button></div>`).join('')}${calibrationReview(calibrationAnswers)}<p class="status-message" id="submitStatus" role="status"></p><div class="assessment-actions"><button class="button secondary" id="backToReflection" type="button">Back</button><button class="button" id="submitReflection" type="button">${incomplete >= 0 ? 'Finish my calibration' : 'Submit my calibration'}</button></div>`);
+    document.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => { step = Number(button.dataset.edit); saveDraft(); renderLeadership(); focusMain(); }));
+    document.querySelector('#backToReflection').addEventListener('click', () => { step = 7; saveDraft(); renderLeadership(); focusMain(); });
+    document.querySelector('#submitReflection').addEventListener('click', async event => {
       if (incomplete >= 0) { step = incomplete; renderLeadership(); focusMain(); return; }
-      await submitResponse(event.currentTarget, { ratings: ratings.map((rating, index) => ({ dimension: dimensions[index].name, score: rating.score, explanation: rating.explanation.trim() })) });
+      await submitResponse(event.currentTarget, { version: 2, format: calibration.format, answers: calibrationAnswers });
     });
   }
 
@@ -411,8 +487,19 @@
   }
   function analyticsPanel(selected) {
     const analytics = selected.analytics;
+    if (selected.type === "benchmark" && analytics?.ready && Number.isFinite(analytics.average)) {
+      return `<section class="analytics-panel"><p class="eyebrow">Saved benchmark results</p><h3>A clearer view of student progress.</h3><p>Based on ${esc(analytics.count)} saved responses with verified scores.</p><div class="stat-row"><div class="stat-card"><span>Average score</span><strong>${esc(Number(analytics.average).toFixed(1))}%</strong></div><div class="stat-card"><span>Score range</span><strong>${esc(analytics.min)}–${esc(analytics.max)}%</strong></div></div></section>`;
+    }
+    if (selected.type === "leadership" && analytics?.version === 2) {
+      const tracker = analytics.format === calibration.format;
+      const note = `<p>${analytics.version2Count} ${tracker ? 'workshop entries' : 'earlier guide responses'} received${analytics.legacyCount ? `; ${analytics.legacyCount} responses from other formats are tracked separately` : ''}.</p>`;
+      if (!analytics.ready) return `<section class="hold-panel"><p class="eyebrow">Version 2 · Team calibration</p><h3>Gather the team’s perspective.</h3>${note}<p>Calibration results appear after ${analytics.threshold} ${tracker ? "completed workshop entries" : "earlier guide submissions"}. Other formats do not count toward this threshold.</p></section>`;
+      const counts = values => `<div class="calibration-counts">${Object.entries(values).map(([label, count]) => `<span>${esc(label)}: <strong>${count}</strong></span>`).join('')}</div>`;
+      const alignmentResults = tracker ? `<p>Average alignment: <strong>${Number(analytics.alignmentAverage).toFixed(1)} / 5</strong></p>${(analytics.alignmentScale || []).map(({value, label}) => `<div class="analytics-dimension"><div><span>${esc(value)} · ${esc(label)}</span><strong>${esc(analytics.alignment[value] || 0)}</strong></div><div class="analytics-bar" role="img" aria-label="${esc(label)}: ${esc(analytics.alignment[value] || 0)} responses"><span style="width:${Math.max(0, Math.min(100, (analytics.alignment[value] || 0) / Math.max(1, analytics.count) * 100))}%"></span></div></div>`).join('')}` : counts(analytics.alignment);
+      return `<section class="analytics-panel calibration-results"><p class="eyebrow">Version 2 · Team calibration</p><h3>What became visible?</h3>${note}<p>Counts show the calibrations recorded by participants after discussion. Leadership mirror averages use the separate 1–5 self-reflection scale.</p><h4>Strategic alignment</h4>${alignmentResults}<h4>Leadership mirror</h4>${analytics.mirror.map(item => `<div class="analytics-dimension"><div><span>${esc(item.name)}</span><strong>${Number(item.average).toFixed(1)} / 5</strong></div><p>Response range: ${item.min}–${item.max}</p></div>`).join('')}<h4>Enabling conditions</h4>${analytics.conditions.map(item => `<strong>${esc(item.name)}</strong>${counts(item.counts)}`).join('')}<h4>Team coherence summary</h4>${analytics.summary.map(item => `<strong>${esc(item.name)}</strong>${counts(item.counts)}`).join('')}<h4>Evidence and implementation commitments</h4><p>Open each saved calibration to review narratives, evidence, owners, 90-day signals, one-year results, and check-in cadence.</p>${analytics.reflections.map((reflection, i) => `<details class="calibration-review"><summary>Calibration ${i + 1}</summary>${calibrationReview(reflection.answers, reflection.format || "full-guide-v2")}</details>`).join('')}</section>`;
+    }
     if (selected.type === "leadership" && analytics?.ready) {
-      return `<section class="analytics-panel" aria-labelledby="resultsTitle"><p class="eyebrow">Your team’s shared perspective</p><h3 id="resultsTitle">A clearer picture, together.</h3><p>Based on ${analytics.count} saved reflections. Ratings range from 1 to 5; a wider range means your team has more perspectives to explore.</p>${analytics.dimensions.map((item) => {
+      return `<section class="analytics-panel" aria-labelledby="resultsTitle"><p class="eyebrow">Your team’s shared perspective</p><h3 id="resultsTitle">Earlier-version ratings.</h3><p>Based on ${analytics.count} saved reflections. Ratings range from 1 to 5; a wider range means your team has more perspectives to explore.</p>${analytics.dimensions.map((item) => {
         const name = dimensions.find((dimension) => dimension.name.toLowerCase().replace(/\s+/g, "-") === item.dimension)?.name || item.dimension;
         const average = Number(item.average);
         return `<div class="analytics-dimension"><div><span>${esc(name)}</span><strong>${average.toFixed(1)} / 5</strong></div><div class="analytics-bar" role="img" aria-label="${esc(name)} average ${average.toFixed(1)} out of 5"><span style="width:${Math.max(0, Math.min(100, average / 5 * 100))}%"></span></div><p>Response range: ${esc(item.min)}–${esc(item.max)}</p></div>`;
@@ -421,13 +508,13 @@
     const count = selected.responseCount || 0;
     const threshold = analytics?.threshold || selected.expectedParticipants || 15;
     const leadership = selected.type === "leadership";
-    return `<section class="hold-panel"><span class="tool-icon">${icon("chart")}</span><p class="eyebrow">${leadership ? "Every perspective adds to the picture" : "A growing picture of learning"}</p><h3>${leadership ? "Let’s hear from the whole team." : "Your students’ progress starts here."}</h3><p>${leadership ? `${count} of ${threshold} expected reflections received. Team averages and response ranges appear here once the response threshold is reached.` : `${count} benchmark ${count === 1 ? "response has" : "responses have"} been received. Submission tracking is available now. Scores and learning trends will appear after the scoring connection is verified.`}</p>${leadership ? `<div class="readiness-progress"><div class="progress-track" role="progressbar" aria-label="Reflections received" aria-valuenow="${Math.min(count, threshold)}" aria-valuemin="0" aria-valuemax="${threshold}"><div class="progress-fill" style="width:${Math.min(100, count / threshold * 100)}%"></div></div><span>${count} / ${threshold} reflections</span></div>` : ""}</section>`;
+    return `<section class="hold-panel"><span class="tool-icon">${icon("chart")}</span><p class="eyebrow">${leadership ? "Every perspective adds to the picture" : "A growing picture of learning"}</p><h3>${leadership ? "Let’s hear from the whole team." : "Your students’ progress starts here."}</h3><p>${leadership ? `${count} of ${threshold} expected reflections received. Version 2 calibration results appear here once the expected number of complete version 2 submissions is reached.` : `${count} benchmark ${count === 1 ? "response has" : "responses have"} been received. Submission tracking is available now. Scores and learning trends will appear after the scoring connection is verified.`}</p>${leadership ? `<div class="readiness-progress"><div class="progress-track" role="progressbar" aria-label="Reflections received" aria-valuenow="${Math.min(count, threshold)}" aria-valuemin="0" aria-valuemax="${threshold}"><div class="progress-fill" style="width:${Math.min(100, count / threshold * 100)}%"></div></div><span>${count} / ${threshold} reflections</span></div>` : ""}</section>`;
   }
 
   function renderDashboard() {
     const selected = adminSessions.find((item) => item.slug === selectedSlug) || adminSessions[0];
     selectedSlug = selected?.slug || "";
-    setView(`${adminHeading()}<section id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab"><div class="admin-toolbar"><div class="field session-picker"><label for="sessionPicker">Viewing session</label><select id="sessionPicker">${adminSessions.map((item) => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? "selected" : ""}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><span class="connection-state" id="refreshState">${storageMode === "database" ? "Saved responses · refreshes every 10 seconds" : "Preview · refreshes every 10 seconds"}</span></div>${selected ? `<div class="stat-row"><div class="stat-card"><span>${mode === "preview" ? "Practice responses" : "Responses received"}</span><strong id="responseCount">${selected.responseCount ?? "—"}</strong><small>${selected.expectedParticipants ? `of ${selected.expectedParticipants} expected` : "this session"}</small></div><div class="stat-card"><span>Session status</span><strong style="font-size:24px">${selected.status === "open" ? "Open" : selected.status === "closed" ? "Closed" : "Coming soon"}</strong><small>${selected.type === "leadership" ? "Team reflection" : "Student benchmark"}</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.type === "leadership" ? "8" : "7"}</strong><small>${selected.type === "leadership" ? "dimensions" : "questions"}</small></div></div><div id="analyticsContent">${analyticsPanel(selected)}</div>` : '<div class="empty-state">Create a session to see it here.</div>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Facilitator view", "facilitator");
+    setView(`${adminHeading()}<section id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab"><div class="admin-toolbar"><div class="field session-picker"><label for="sessionPicker">Viewing session</label><select id="sessionPicker">${adminSessions.map((item) => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? "selected" : ""}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><span class="connection-state" id="refreshState">${storageMode === "database" ? "Saved responses · refreshes every 10 seconds" : "Preview · refreshes every 10 seconds"}</span></div>${selected ? `<div class="stat-row"><div class="stat-card"><span>${mode === "preview" ? "Practice responses" : "Responses received"}</span><strong id="responseCount">${selected.responseCount ?? "—"}</strong><small>${selected.expectedParticipants ? `of ${selected.expectedParticipants} expected` : "this session"}</small></div><div class="stat-card"><span>Session status</span><strong style="font-size:24px">${selected.status === "open" ? "Open" : selected.status === "closed" ? "Closed" : "Coming soon"}</strong><small>${selected.type === "leadership" ? "Team reflection" : "Student benchmark"}</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.type === "leadership" ? "8" : "7"}</strong><small>${selected.type === "leadership" ? "sections" : "questions"}</small></div></div><div id="analyticsContent">${analyticsPanel(selected)}</div>` : '<div class="empty-state">Create a session to see it here.</div>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Facilitator view", "facilitator");
     bindAdmin();
     document.querySelector("#sessionPicker").addEventListener("change", (event) => { selectedSlug = event.currentTarget.value; renderDashboard(); });
   }

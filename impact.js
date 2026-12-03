@@ -11,12 +11,18 @@ const zoomInButton = document.querySelector("#zoomInButton");
 const zoomLevel = document.querySelector("#zoomLevel");
 const printLink = document.querySelector("#printLink");
 const downloadLink = document.querySelector("#downloadLink");
+const impactAccountPicker = document.querySelector("#impactAccountPicker");
+const impactAccountPickerWrap = document.querySelector("#impactAccountPickerWrap");
+let portalIdentity = null;
+let selectedDocumentAccount = "";
+let accountLoad = 0;
 let selectedDocument = null;
 let selectedZoom = 1;
 
 function documentUrl(item, mode = "view") {
   const parameters = new URLSearchParams({ id: item.id, mode });
   if (mode === "view") parameters.set("zoom", selectedZoom);
+  if (portalIdentity?.permissions?.facilitator && selectedDocumentAccount) parameters.set("account", selectedDocumentAccount);
   return `/api/impact-document?${parameters}`;
 }
 
@@ -82,30 +88,77 @@ function renderDocuments(documents) {
   openDocument(documents[0], false);
 }
 
-async function loadAccount() {
+async function loadAccount(username = "") {
+  const load = ++accountLoad;
+  selectedDocument = null;
+  selectedDocumentAccount = "";
+  documentViewer.hidden = true;
+  impactAccountPickerWrap.hidden = true;
+  impactToolbar.hidden = true;
+  documentFrame.src = "about:blank";
+  documentGrid.replaceChildren();
+  printLink.removeAttribute("href");
+  downloadLink.removeAttribute("href");
+  impactStatus.textContent = "Confirming access…";
   try {
-    const response = await fetch("/api/session");
+    const portalResponse = await fetch("/api/portal", { cache: "no-store" });
+    if (!portalResponse.ok) throw new Error("Portal access could not be confirmed. Please try again.");
+    portalIdentity = await portalResponse.json();
+    if (portalIdentity.authenticated) {
+      const permissions = portalIdentity.permissions || (portalIdentity.role === "facilitator" ? { impact: true, benchmarks: true, leadership: true, facilitator: true } : {});
+      document.querySelectorAll('[data-impact-permission]').forEach(link => { link.hidden = !permissions[link.dataset.impactPermission]; });
+      if (!permissions.impact) { impactStatus.textContent = "Impact reports are not assigned to your account. Return to your portal overview for your available services."; return; }
+    }
+    const accountQuery = username && portalIdentity?.permissions?.facilitator ? `?${new URLSearchParams({ account: username })}` : "";
+    const response = await fetch(`/api/session${accountQuery}`, { cache: "no-store" });
     if (response.status === 401) {
-      window.location.replace("/login");
+      if (portalIdentity.authenticated) {
+        impactStatus.textContent = "Choose your document account to open its private reports. ";
+        const login = document.createElement('a'); login.href = '/login'; login.textContent = 'Sign in to a document account'; impactStatus.append(login);
+      } else window.location.replace("/login");
       return;
     }
 
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Account access is temporarily unavailable.");
 
+    if (load !== accountLoad) return;
+    const isAdmin = portalIdentity?.permissions?.facilitator;
+    impactAccountPickerWrap.hidden = !isAdmin;
+    if (isAdmin) {
+      impactAccountPicker.replaceChildren();
+      const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Choose a client account"; impactAccountPicker.append(placeholder);
+      for (const account of result.accounts || []) {
+        const option = document.createElement("option"); option.value = account.username; option.textContent = account.displayName || account.username; impactAccountPicker.append(option);
+      }
+      impactAccountPicker.value = result.account?.username || "";
+      impactToolbar.hidden = false;
+      accountName.textContent = "Facilitator";
+      if (!result.account) { impactStatus.textContent = (result.accounts || []).length ? "Choose a client account to open its Impact reports." : "No client document accounts are configured yet."; return; }
+      selectedDocumentAccount = result.account.username;
+    }
+    if (!result.account) throw new Error("The document account could not be confirmed.");
     accountName.textContent = result.account.displayName || result.account.username;
     impactToolbar.hidden = false;
     impactStatus.textContent = "";
     renderDocuments(result.account.documents || []);
   } catch (error) {
-    impactStatus.textContent = error.message;
+    if (load === accountLoad) impactStatus.textContent = error.message;
   }
 }
 
+impactAccountPicker.addEventListener("change", () => loadAccount(impactAccountPicker.value));
+
 logoutButton.addEventListener("click", async () => {
   logoutButton.disabled = true;
-  await fetch("/api/logout", { method: "POST" });
-  window.location.replace("/login");
+  try {
+    const responses = await Promise.all([
+      fetch("/api/logout", { method: "POST" }),
+      ...(portalIdentity?.authenticated ? [fetch("/api/portal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) })] : []),
+    ]);
+    if (responses.some(response => !response.ok)) throw new Error("Sign-out could not be confirmed. Please try again.");
+    window.location.replace(portalIdentity?.authenticated ? "/portal" : "/login");
+  } catch (error) { impactStatus.textContent = error.message; logoutButton.disabled = false; }
 });
 
 zoomOutButton.addEventListener("click", () => changeZoom(-0.1));

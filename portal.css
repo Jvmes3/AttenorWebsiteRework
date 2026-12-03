@@ -753,3 +753,6 @@
     gap: 5px;
   }
 }
+
+.portal-form-heading p, .portal-field label, .portal-field input, .portal-submit { font-size: 1rem; }
+.portal-form-footnote { font-size: .875rem; line-height: 1.6; }

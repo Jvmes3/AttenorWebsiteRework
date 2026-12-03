@@ -171,7 +171,7 @@ function responseRow(response) {
   let payload;
   try {
     payload = canonical(response.payload);
-    if (Buffer.byteLength(JSON.stringify(payload), "utf8") > 25000) throw new Error("size");
+    if (Buffer.byteLength(JSON.stringify(payload), "utf8") > (response.type === "leadership" && payload.version === 2 ? 100000 : 25000)) throw new Error("size");
   } catch {
     throw new AssessmentStoreError(400, "Please provide valid response data within the response limit.");
   }

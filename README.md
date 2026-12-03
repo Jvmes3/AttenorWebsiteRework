@@ -114,12 +114,25 @@ A confirmation is displayed only after the server confirms a database save.
 
 ### Question bank and live saves
 
-`WAYMAN_SUPABASE_URL` and `WAYMAN_SUPABASE_KEY` are server-only settings for Ronetta’s existing
-Wayman project. The adapter reads question content from `wayman_questions` filtered by
-`assessment_id`, ordered by `question_number`. It returns only question text, choices, numbering,
-and standards, never answer keys or other students’ responses. Availability is derived from actual
-question rows for assessments 1–22. In test mode only, Benchmark 1 can use the supplied seven-question
-snapshot in `api/_assets/benchmark-1.json` when the external connection is not configured.
+Ethan’s benchmark project is `https://eycakvkdqczalbjrisgt.supabase.co`. The backend now
+includes pinned `@supabase/server` and `@supabase/supabase-js` dependencies (Node.js 22+).
+Configure `WAYMAN_SUPABASE_URL`, `WAYMAN_SUPABASE_PUBLISHABLE_KEY`,
+`WAYMAN_SUPABASE_SECRET_KEY`, and optionally `WAYMAN_SUPABASE_JWKS_URL` on the server.
+These scoped settings keep Ethan’s keys separate from Attenor’s website database. The SDK
+receives explicit key sets; it cannot inherit the website’s secret key for Ethan’s project.
+The existing `WAYMAN_SUPABASE_KEY` adapter remains for compatibility when the new settings
+are absent. The new adapter rejects masked keys and requires a full server secret for live saves.
+
+The question adapter reads `wayman_questions` filtered by `assessment_id`, ordered by
+`question_number`. It returns only question text, choices, numbering, and standards, never
+answer keys or other students’ responses. Availability is derived from actual question rows for
+assessments 1–22. In test mode only, Benchmark 1 can use the supplied seven-question snapshot
+in `api/_assets/benchmark-1.json` when the external connection is not configured.
+
+The publishable key supplied on December 2 returned HTTP 401 during a read-only API schema
+check. The supplied secret was masked. The live tables, RLS policies, grading function, and
+save contract have therefore not been verified. Do not enable live saves until full valid
+server configuration and the approved RPC are available. No database schema was changed.
 
 Set `WAYMAN_SCHOOL_YEAR=2026-2027` consistently for the entire school year. Change it only when
 opening the next school year. The separate `SUPABASE_URL` and `SUPABASE_SECRET_KEY` settings are
@@ -153,20 +166,50 @@ save atomically, and deduplicate the submission UUID. It must return
 `{"id":"<same-attempt-uuid>","submittedAt":"<ISO-8601-timestamp>"}`. No live save falls back to
 Attenor’s test store or server memory. No schema or function in Ronetta’s project has been changed.
 
-### Facilitator and consulting access
+### Private Client Portal and access permissions
 
-The homepage’s **Launch Portal** button continues to `/portal`, now exclusively for facilitator
-shared-password access. There is no student role picker, signup, avatar selection, or profile page.
-`/profile` redirects to the separate Wayman directory. The existing client-document `/login` is
-independent. Facilitator navigation links to the school site separately. The Leadership Coherence
-Check, session management, response tracking, and Facilitator Workspace experience remain intact.
-Analytics display changes, AI summaries, and grading/trend integration are on hold until the live
-backend is verified and real data is available.
+The homepage’s **Launch Portal** button opens `/portal`. Account and password identify the
+assigned client or administrator; the browser cannot select its role or grant itself services.
+There is no student signup, role picker, avatar, or profile page. `/profile` redirects to the
+separate Wayman directory.
 
-The test facilitator password remains `Facilitator26!`. Production requires
-`ATTENOR_ASSESSMENT_ADMIN_PASSWORD_HASH`; the test password and seeded leadership session are never
-production credentials. Optional initial sessions use `ATTENOR_ASSESSMENT_SESSIONS_JSON` as before.
-The existing facilitator tables remain service-role-only with row-level security enabled.
+| Access | Available areas |
+| --- | --- |
+| Admin (Ronetta and Tracy) | Facilitator Workspace, all sessions, benchmark results, and configured client Impact accounts |
+| Wayman client | Own Impact reports and read-only benchmark dashboard; school adults share this view |
+| Leadership client | Overview and explicitly assigned Leadership Coherence Check sessions |
+| Student | Direct numbered benchmark link without portal login; no client reports or results |
+
+Navigation is hidden by default and enabled from the server’s permission response. API handlers
+independently enforce the same scope. Clients cannot open the admin API or use a retained
+participant cookie to access another session. Client cookies are signed, expire after eight
+hours, and are invalidated when configuration, password, or assigned services change. Signing
+out clears both portal and legacy document sessions. Impact requests on the student hostname
+are rejected. The student benchmark entry, unavailable, and completion views no longer link
+back to the benchmark directory; direct numbered URLs remain available.
+
+Configure production clients using server-only `ATTENOR_PORTAL_CLIENTS_JSON`; see `.env.example`.
+Each entry defines a unique ID/username, display name, organization, scrypt password hash,
+services, assigned leadership session slugs, and an explicit Impact document-account mapping.
+Benchmark access is restricted to Wayman. Impact mappings refer to `ATTENOR_ACCOUNTS_JSON`.
+Admins select a document account in Impact without another sign-in. The older document-only
+`/login` remains supported, but its cookie cannot grant portal admin access or override a client’s
+assigned documents. New client provisioning remains configuration-based; no self-registration
+or database user-management workflow was added.
+
+Preview-only review accounts (never production fallbacks):
+
+| Account | Password | View |
+| --- | --- | --- |
+| `admin` or `facilitator` | `Facilitator26!` | Facilitator Workspace |
+| `Wayman` | `Eagles_FY26!` | Impact and benchmark dashboard |
+| `leadership` | `Coherence26!` | Assigned version 2 check |
+
+Production requires `ATTENOR_ASSESSMENT_ADMIN_PASSWORD_HASH`, full configured client hashes,
+and configured session metadata. The demo accounts are disabled in production. Optional initial
+sessions use `ATTENOR_ASSESSMENT_SESSIONS_JSON`. Existing facilitator storage tables remain
+server-only; no database migration is required for this permission change. Benchmark grading
+and growth trends remain unavailable until the live data connection and scores are verified.
 
 ### Live subdomain handoff and target timeline
 
@@ -176,17 +219,12 @@ hostname to the intended Vercel deployment/project, apply the exact DNS record V
 and verify HTTPS. Do not guess a CNAME target or modify the main Attenor domain’s root route.
 The live deployment must contain the revised Wayman routes and verified live save configuration.
 
-To target student use by **November 30, 2026**, aim to receive the following by **November 18**:
-
-- Question and submission schema, approved server access through a secure channel, and the
-  actual Benchmark 1 question/answer set or confirmation of the existing assessment mapping.
-- Confirmation of where school year, student number, teacher, answers, and grading belong,
-  plus retry/retake rules and the intended production project.
-- The domain/DNS administrator and access needed to add and verify the Wayman hostname.
-
-Allow 2–3 working days after complete access for integration and verification, then a teacher-led
-pilot around November 23–25. Resolve pilot findings before the November 30 target. This schedule
-is conditional on timely backend/DNS access; the test revision can be reviewed independently now.
+The November 21 meeting set the next review for **December 5, 2026 at 11 a.m. Eastern**
+(45 minutes), followed by **December 17 at 4 p.m. Eastern** (a 4–6 p.m. window was discussed).
+The requested production rollout depends on verified role separation, production account
+configuration, valid access to Ethan’s database, and the approved live save function. Local and
+test review can proceed before those dependencies are complete. No production deployment or
+DNS change has been performed by this revision.
 
 ## Retention and backups
 
@@ -196,3 +234,29 @@ Supabase Free projects can pause after inactivity and do not include automatic d
 backups. Before production, use a paid project with daily backups or schedule regular off-site
 exports. Periodically run `supabase/verify-retention.sql` and confirm that the earliest retained
 lead remains present.
+
+### Leadership Coherence Check — post-workshop entry
+
+The online check records results after participants complete the in-person v2 workshop.
+Section 1 records only a five-point alignment calibration (1 Not aligned through 5 Highly
+aligned), displayed as selectable bars. Section 2 records only the five leadership-mirror
+ratings with a segmented 1–5 scale. Section 3 records only Clear / Needs Work for the eight
+enabling conditions. Sections 4–8 retain the v2 narrative, observable reality, implementation,
+future-readiness, and team-summary prompts. Section 4 uses multiple-selection checkboxes for
+barrier and evidence types, matching the printed guide. The alternate implementation page
+is represented once.
+
+The form uses compact worksheet layouts with all eight navigation choices visible. Section 4
+shows one paired Narrative / Decode worksheet at a time using three accessible tabs; values
+and the active narrative survive navigation and draft restoration. The page
+uses the available screen width, keeps normal text sizes, and reflows on smaller screens without
+clipping controls or changing browser zoom. Drafts use a separate post-workshop browser key.
+Earlier full-guide drafts remain untouched.
+
+New submissions store `{version: 2, format: "post-workshop-v1", answers}` in the existing JSON
+response payload. The browser and API share validation, including optional narrative/move groups.
+Earlier full-guide v2 responses remain readable and retain their original categorical scale;
+they are not combined with new five-point responses for averages or readiness thresholds.
+No database connection settings or production deployment changed for this form revision.
+
+Review locally with `npm run dev`, open `/portal`, and use the preview accounts listed above.

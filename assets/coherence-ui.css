@@ -1,0 +1,291 @@
+/* Compact post-workshop worksheet. All rules are scoped to the check. */
+.coherence-mode .coherence-sheet { min-width: 0; }
+.coherence-mode .coherence-content { font-size: 1rem; line-height: 1.45; min-width: 0; }
+.coherence-mode .coherence-content textarea { display: block; width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; padding: 8px 10px; border: 1px solid #cbd6cf; border-radius: 5px; background: #fff; color: #213d32; font: inherit; font-size: 1rem; line-height: 1.35; }
+.coherence-mode .coherence-content textarea:focus { outline: 2px solid #38624e; outline-offset: 2px; }
+.coherence-mode .coherence-content textarea[aria-invalid="true"] { border: 2px solid #a43d32; }
+.coherence-mode .coherence-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.coherence-mode .coherence-field > label { font-size: .875rem; font-weight: 550; line-height: 1.35; }
+.coherence-mode .coherence-inline-choice { padding: 0; margin: 0; border: 0; min-width: 0; }
+.coherence-mode .coherence-inline-choice legend { font-size: .875rem; font-weight: 600; line-height: 1.35; margin-bottom: 5px; }
+.coherence-mode .coherence-inline-choice > div { display: flex; flex-wrap: wrap; gap: 5px 12px; }
+.coherence-mode .coherence-inline-choice label { display: flex; align-items: center; gap: 6px; font-size: .875rem; line-height: 1.3; min-height: 25px; cursor: pointer; }
+.coherence-mode .coherence-content input[type="radio"] { width: 18px; height: 18px; margin: 0; flex-shrink: 0; accent-color: #315b47; cursor: pointer; }
+.coherence-mode .coherence-content input[type="radio"]:focus-visible { outline: 2px solid #315b47; outline-offset: 3px; }
+.coherence-mode .coherence-content input[aria-invalid="true"] { outline: 2px solid #a43d32; outline-offset: 2px; }
+.coherence-mode .coherence-scale-note, .coherence-mode .coherence-optional-note { color: #627167; font-size: .875rem; line-height: 1.4; margin: 10px 0 0; }
+
+/* Calibration graph doubles as a single accessible radio group. */
+.coherence-mode .coherence-alignment { padding: 0; margin: 0; border: 0; }
+.coherence-mode .coherence-alignment legend { font-size: 1.125rem; font-weight: 600; margin: 0 0 10px; }
+.coherence-mode .coherence-bar-chart { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(10px, 2vw, 28px); max-width: 960px; margin: 12px auto 0; }
+.coherence-mode .coherence-bar-option { position: relative; display: flex; flex-direction: column; align-items: stretch; cursor: pointer; min-width: 0; }
+.coherence-mode .coherence-bar-option > input[type="radio"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.coherence-mode .coherence-bar-space { display: flex; align-items: flex-end; height: clamp(140px, 27vh, 260px); padding: 0 8px; border-bottom: 1px solid #b8c6be; }
+.coherence-mode .coherence-bar { display: flex; align-items: flex-start; justify-content: center; position: relative; width: 100%; height: calc(var(--bar-level) * 18%); min-height: 40px; padding: 10px 6px; box-sizing: border-box; background: #dce6df; border: 2px solid transparent; border-radius: 7px 7px 0 0; color: #52705f; transition: background .15s ease; }
+.coherence-mode .coherence-bar > strong { font-size: 1.25rem; }
+.coherence-mode .coherence-selected-mark { display: none; margin-left: 7px; }
+.coherence-mode .coherence-bar-label { display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 63px; padding: 10px 5px; border-radius: 0 0 6px 6px; text-align: center; font-size: .875rem; font-weight: 500; line-height: 1.35; }
+.coherence-mode .coherence-bar-label > strong { font-size: 1rem; }
+.coherence-mode .coherence-bar-option:has(input:checked) .coherence-bar { background: #315b47; color: #fff; border-color: #315b47; }
+.coherence-mode .coherence-bar-option:has(input:checked) .coherence-selected-mark { display: inline; }
+.coherence-mode .coherence-bar-option:has(input:checked) .coherence-bar-label { color: #244a38; background: #e3eee7; font-weight: 700; }
+.coherence-mode .coherence-bar-option:has(input:focus-visible) .coherence-bar { outline: 3px solid #af744f; outline-offset: 3px; }
+.coherence-mode .coherence-bar-option:has(input[aria-invalid="true"]) .coherence-bar { border-color: #a43d32; }
+.coherence-mode .coherence-alignment .coherence-scale-note { text-align: center; }
+
+/* PDF-style rating and summary matrices. */
+.coherence-mode .coherence-matrix-wrap { min-width: 0; }
+.coherence-mode .coherence-matrix, .coherence-mode .coherence-moves { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.coherence-mode .coherence-matrix th, .coherence-mode .coherence-matrix td { padding: 9px 12px; border-bottom: 1px solid #dce4de; }
+.coherence-mode .coherence-matrix thead th { color: #fff; background: #294f3d; font-size: .875rem; font-weight: 550; text-align: center; }
+.coherence-mode .coherence-matrix thead th:first-child { text-align: left; width: 52%; }
+.coherence-mode .coherence-matrix tbody th { font-size: 1rem; font-weight: 500; line-height: 1.4; text-align: left; }
+.coherence-mode .coherence-matrix tbody th > strong { display: inline; margin-right: 8px; color: #996344; font-size: .875rem; text-transform: uppercase; }
+.coherence-mode .coherence-matrix tbody th > span { font-size: 1rem; }
+.coherence-mode .coherence-matrix tbody tr:nth-child(even) { background: #f4f7f4; }
+.coherence-mode .coherence-matrix td { text-align: center; }
+.coherence-mode .coherence-bubble { display: flex; align-items: center; justify-content: center; min-height: 25px; width: 100%; cursor: pointer; border-radius: 5px; }
+.coherence-mode .coherence-bubble:has(input:checked) { background: #dcecdf; }
+.coherence-mode .coherence-section-3 .coherence-matrix thead th:first-child { width: 64%; }
+.coherence-mode .coherence-section-3 .coherence-matrix th, .coherence-mode .coherence-section-3 .coherence-matrix td { padding-top: 7px; padding-bottom: 7px; }
+.coherence-mode .coherence-section-8 .coherence-matrix thead th:first-child { width: 46%; }
+.coherence-mode .coherence-section-8 .coherence-matrix th, .coherence-mode .coherence-section-8 .coherence-matrix td { padding-top: 7px; padding-bottom: 7px; }
+
+/* Narrative fields keep the guide's narrative / signal grouping. */
+.coherence-mode .coherence-narratives { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.coherence-mode .coherence-narrative-card { padding: 12px; border: 1px solid #d0dcd3; border-radius: 7px; min-width: 0; background: #fbfcfb; }
+.coherence-mode .coherence-narrative-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 9px; }
+.coherence-mode .coherence-narrative-heading h3 { font: 600 1rem/1.3 Inter, sans-serif; margin: 0; }
+.coherence-mode .coherence-narrative-heading > span { font-size: .875rem; color: #68786e; }
+.coherence-mode .coherence-narrative-part, .coherence-mode .coherence-decode-part { display: grid; gap: 9px; }
+.coherence-mode .coherence-narrative-card h4 { color: #805239; font-size: .875rem; letter-spacing: .04em; text-transform: uppercase; margin: 12px 0 8px; padding-top: 10px; border-top: 1px solid #d6e0d8; }
+.coherence-mode .coherence-narrative-card textarea { height: 44px; min-height: 44px; padding: 5px 7px; }
+.coherence-mode .coherence-narrative-card .coherence-inline-choice > div { gap: 3px 8px; }
+.coherence-mode .coherence-narrative-card .coherence-inline-choice label { font-size: .875rem; min-height: 21px; }
+.coherence-mode .coherence-narrative-card .coherence-content input[type="radio"] { width: 16px; height: 16px; }
+
+/* Open responses are paired to use the full worksheet width. */
+.coherence-mode .coherence-prompt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
+.coherence-mode .coherence-prompt-grid .coherence-field-wide { grid-column: 1 / -1; }
+.coherence-mode .coherence-prompt-grid textarea { min-height: 64px; flex: 1; }
+.coherence-mode .coherence-bottom-prompts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.coherence-mode .coherence-bottom-prompts textarea { min-height: 54px; }
+
+/* Priority move worksheet. */
+.coherence-mode .coherence-moves-wrap { min-width: 0; }
+.coherence-mode .coherence-moves thead th { background: #294f3d; color: #fff; font-size: .875rem; font-weight: 550; text-align: left; padding: 9px; }
+.coherence-mode .coherence-moves th, .coherence-mode .coherence-moves td { border: 1px solid #d8e2db; }
+.coherence-mode .coherence-moves tbody th { width: 42px; font-size: 1rem; color: #986343; text-align: center; }
+.coherence-mode .coherence-moves tbody th small { display: block; font-size: .75rem; font-weight: 400; color: #6a776d; margin-top: 4px; }
+.coherence-mode .coherence-moves td { padding: 7px; vertical-align: top; }
+.coherence-mode .coherence-moves .coherence-move-number { width: 50px; }
+.coherence-mode .coherence-moves th:last-child { width: 170px; }
+.coherence-mode .coherence-moves textarea { min-height: 74px; height: 74px; padding: 7px; border: 0; background: #fbfcfb; }
+.coherence-mode .coherence-moves .coherence-inline-choice legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.coherence-mode .coherence-moves .coherence-inline-choice > div { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; }
+.coherence-mode .coherence-moves .coherence-inline-choice label { min-height: 30px; }
+
+@media (max-width: 1250px) {
+  .coherence-mode .coherence-narratives { gap: 8px; }
+  .coherence-mode .coherence-narrative-card { padding: 9px; }
+  .coherence-mode .coherence-matrix tbody th > strong { display: block; margin: 0 0 3px; }
+  .coherence-mode .coherence-moves th:last-child { width: 135px; }
+  .coherence-mode .coherence-moves .coherence-inline-choice > div { grid-template-columns: 1fr; }
+  .coherence-mode .coherence-moves .coherence-inline-choice label { min-height: 22px; }
+  .coherence-mode .coherence-moves textarea { min-height: 100px; height: 100px; }
+}
+@media (max-width: 950px) {
+  .coherence-mode .coherence-narratives { grid-template-columns: 1fr; }
+  .coherence-mode .coherence-narrative-card { padding: 14px; }
+  .coherence-mode .coherence-narrative-part { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .coherence-mode .coherence-decode-part { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .coherence-mode .coherence-moves-wrap { overflow-x: auto; }
+  .coherence-mode .coherence-moves { min-width: 720px; }
+}
+@media (max-width: 640px) {
+  .coherence-mode .coherence-bar-chart { gap: 4px; }
+  .coherence-mode .coherence-bar-space { padding: 0 3px; height: 170px; }
+  .coherence-mode .coherence-bar { padding: 8px 3px; }
+  .coherence-mode .coherence-bar-label { font-size: .875rem; padding: 8px 2px; }
+  .coherence-mode .coherence-alignment legend { font-size: 1rem; }
+  .coherence-mode .coherence-matrix thead th:first-child { width: 47%; }
+  .coherence-mode .coherence-matrix th, .coherence-mode .coherence-matrix td { padding: 8px 4px; }
+  .coherence-mode .coherence-matrix tbody th, .coherence-mode .coherence-matrix tbody th > span { font-size: .875rem; }
+  .coherence-mode .coherence-bubble { min-height: 34px; }
+  .coherence-mode .coherence-narrative-part, .coherence-mode .coherence-decode-part, .coherence-mode .coherence-prompt-grid, .coherence-mode .coherence-bottom-prompts { grid-template-columns: 1fr; }
+  .coherence-mode .coherence-field-wide { grid-column: auto; }
+  .coherence-mode .coherence-prompt-grid textarea { min-height: 65px; }
+  .coherence-mode .coherence-bottom-prompts { gap: 12px; }
+}
+
+/* The reference's red-to-green segmented scale, with a distinct selection. */
+.coherence-mode .coherence-section-2 .coherence-matrix td { padding: 7px 0; }
+.coherence-mode .coherence-section-2 .coherence-colored-bubble { position: relative; min-height: 40px; border-radius: 0; background: var(--scale-color); }
+.coherence-mode .coherence-section-2 td:nth-child(2) { --scale-color: #e89a8b; }
+.coherence-mode .coherence-section-2 td:nth-child(3) { --scale-color: #edb778; }
+.coherence-mode .coherence-section-2 td:nth-child(4) { --scale-color: #eddb83; }
+.coherence-mode .coherence-section-2 td:nth-child(5) { --scale-color: #c4d58d; }
+.coherence-mode .coherence-section-2 td:nth-child(6) { --scale-color: #9dc5a2; }
+.coherence-mode .coherence-section-2 td:nth-child(2) .coherence-colored-bubble { border-radius: 24px 0 0 24px; }
+.coherence-mode .coherence-section-2 td:last-child .coherence-colored-bubble { border-radius: 0 24px 24px 0; }
+.coherence-mode .coherence-section-2 .coherence-colored-bubble input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.coherence-mode .coherence-scale-number { color: #203a2c; font-size: 1rem; font-weight: 700; }
+.coherence-mode .coherence-section-2 .coherence-colored-bubble:has(input:checked) { outline: 3px solid #214b34; outline-offset: -3px; z-index: 1; }
+.coherence-mode .coherence-section-2 .coherence-colored-bubble:has(input:checked)::after { content: '✓'; position: absolute; right: 7px; top: 3px; font-size: .875rem; color: #183c28; }
+.coherence-mode .coherence-section-2 .coherence-colored-bubble:has(input:focus-visible) { outline: 3px solid #214b34; outline-offset: 2px; z-index: 2; }
+.coherence-mode .coherence-section-2 .coherence-colored-bubble:has(input[aria-invalid="true"]) { box-shadow: inset 0 0 0 2px #a43d32; }
+.coherence-mode .coherence-bar { background: var(--scale-color); color: #294733; opacity: .72; }
+.coherence-mode .coherence-bar-option:has(input:checked) .coherence-bar { background: var(--scale-color); color: #173525; opacity: 1; border-color: #244a38; }
+.coherence-mode .coherence-content input[type="checkbox"] { width: 17px; height: 17px; margin: 0; flex-shrink: 0; accent-color: #315b47; cursor: pointer; }
+
+/* The page uses its available desktop area instead of a narrow stacked form. */
+.coherence-mode .sidebar { width: 200px; padding: 24px 12px 16px; }
+.coherence-mode .studio-brand { margin: 0 6px 32px; gap: 9px; }
+.coherence-mode .studio-brand strong { font-size: 24px; }
+.coherence-mode .sidebar-caption { font-size: .75rem; padding: 0 10px; letter-spacing: 1px; }
+.coherence-mode .studio-nav a { font-size: .875rem; padding: 11px 10px; gap: 8px; white-space: normal; }
+.coherence-mode .studio-nav svg { flex-shrink: 0; }
+.coherence-mode .sidebar-note { margin-left: 10px; margin-right: 10px; }
+.coherence-mode .sidebar-note p { font-size: 1rem; }
+.coherence-mode .workspace { margin-left: 200px; }
+.coherence-mode .workspace-header { height: 54px; min-height: 54px; padding: 0 22px; }
+.coherence-mode .breadcrumb, .coherence-mode .private-badge, .coherence-mode .header-meta .text-link { font-size: .875rem; }
+.coherence-mode main { max-width: none; width: 100%; padding: 16px 22px 8px; }
+.coherence-mode .workspace-footer { margin: 0 22px; padding: 10px 0; font-size: .75rem; }
+.coherence-mode .coherence-page { width: 100%; }
+.coherence-mode .coherence-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 10px; }
+.coherence-mode .coherence-heading h1 { font-size: 22px; margin: 0; letter-spacing: -.25px; }
+.coherence-mode .coherence-heading .eyebrow { font-size: .75rem; letter-spacing: 1px; margin: 0 0 4px; }
+.coherence-mode .coherence-heading p:not(.eyebrow) { font-size: .875rem; color: #647268; margin: 0; }
+.coherence-mode .coherence-progress { margin-bottom: 12px; }
+.coherence-mode .coherence-progress .progress-meta { font-size: .875rem; margin-bottom: 6px; }
+.coherence-mode .coherence-progress .progress-track { height: 3px; }
+.coherence-mode .coherence-layout { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: start; }
+.coherence-mode .coherence-layout .step-nav { gap: 2px; }
+.coherence-mode .coherence-layout .step-button { font-size: .875rem; line-height: 1.35; padding: 9px 6px; gap: 8px; }
+.coherence-mode .coherence-layout .step-button > span { width: 25px; height: 25px; font-size: .75rem; }
+.coherence-mode .question-panel.coherence-sheet { padding: 18px 20px; }
+.coherence-mode .coherence-section-heading { margin-bottom: 14px; }
+.coherence-mode .coherence-section-heading .eyebrow { margin: 0 0 5px; font-size: .75rem; letter-spacing: 1px; }
+.coherence-mode .coherence-section-heading h2 { font-size: 24px; margin: 0 0 6px; line-height: 1.25; letter-spacing: -.3px; }
+.coherence-mode .coherence-section-heading .question-description, .coherence-mode .coherence-section-heading > p:not(.eyebrow) { font-size: .875rem; line-height: 1.45; margin: 0; }
+.coherence-mode .coherence-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 14px; }
+.coherence-mode .coherence-actions .status-message { margin: 0 auto 0 0; font-size: .875rem; }
+.coherence-mode .coherence-actions .button { font-size: .875rem; padding: 11px 19px; min-height: 40px; }
+.coherence-mode .coherence-draft-note { font-size: .75rem; color: #65766a; line-height: 1.4; margin: 8px 0 0 166px; }
+.coherence-mode .notice { padding: 9px 12px; margin-bottom: 12px; font-size: .875rem; line-height: 1.4; }
+.coherence-mode .coherence-sheet #reflectionForm { margin: 0; }
+.coherence-mode .coherence-sheet #reflectionStatus:empty { display: none; }
+@media (min-width: 1600px) {
+  .coherence-mode .coherence-layout { grid-template-columns: 165px minmax(0, 1fr); gap: 20px; }
+  .coherence-mode .coherence-draft-note { margin-left: 185px; }
+  .coherence-mode .coherence-prompt-grid textarea { min-height: 76px; }
+}
+@media (max-width: 1180px) {
+  .coherence-mode .coherence-layout { grid-template-columns: 1fr; gap: 12px; }
+  .coherence-mode .coherence-layout .step-nav { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+  .coherence-mode .coherence-layout .step-button { flex-direction: column; gap: 5px; text-align: center; padding: 6px 3px; font-size: .875rem; }
+  .coherence-mode .coherence-draft-note { margin-left: 0; }
+}
+@media (max-width: 950px) {
+  .coherence-mode .sidebar { width: 180px; padding: 24px 10px 16px; }
+  .coherence-mode .workspace { margin-left: 180px; }
+  .coherence-mode main { padding: 14px 16px 8px; }
+  .coherence-mode .workspace-header { padding: 0 16px; }
+  .coherence-mode .coherence-heading { display: block; }
+  .coherence-mode .coherence-heading > p { margin-top: 6px; }
+}
+@media (max-width: 760px) {
+  .coherence-mode .sidebar { position: static; width: 100%; padding: 14px 16px; }
+  .coherence-mode .studio-brand { margin: 0 0 10px; }
+  .coherence-mode .studio-nav { display: flex; flex-wrap: wrap; gap: 3px; }
+  .coherence-mode .studio-nav a { padding: 8px; font-size: .875rem; }
+  .coherence-mode .sidebar-caption, .coherence-mode .sidebar-note, .coherence-mode .sidebar-copyright, .coherence-mode .back-to-site, .coherence-mode .nav-divider { display: none; }
+  .coherence-mode .workspace { margin-left: 0; }
+  .coherence-mode .workspace-header { height: auto; min-height: 48px; flex-wrap: wrap; padding: 10px 16px; gap: 8px; }
+  .coherence-mode .breadcrumb { font-size: .75rem; }
+  .coherence-mode .header-meta { gap: 12px; }
+  .coherence-mode .coherence-layout .step-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .coherence-mode .coherence-layout .step-button { flex-direction: row; text-align: left; padding: 7px 4px; font-size: .875rem; }
+  .coherence-mode .coherence-layout .step-button > span { width: 22px; height: 22px; }
+  .coherence-mode .question-panel.coherence-sheet { padding: 16px 12px; }
+  .coherence-mode .coherence-section-heading h2 { font-size: 22px; }
+  .coherence-mode .coherence-actions { flex-wrap: wrap; }
+  .coherence-mode .coherence-actions .status-message { flex-basis: 100%; }
+  .coherence-mode .workspace-footer { margin: 0 16px; flex-wrap: wrap; font-size: .75rem; }
+}
+
+/* Narrative tabs retain the guide's paired Narrative / Decode structure. */
+.coherence-mode .coherence-narrative-tabs { display: flex; gap: 8px; border-bottom: 1px solid #cddbd1; margin: 0 0 14px; padding: 0 0 8px; }
+.coherence-mode .coherence-narrative-tabs button { display: inline-flex; align-items: center; gap: 9px; border: 1px solid #cbd8ce; border-radius: 6px; background: #fff; padding: 9px 13px; font-size: .875rem; color: #50685a; }
+.coherence-mode .coherence-narrative-tabs button > span { font-size: .75rem; color: #6b786f; font-weight: 400; }
+.coherence-mode .coherence-narrative-tabs button[aria-selected="true"] { background: #e4eee7; border-color: #315b47; color: #214330; font-weight: 650; }
+.coherence-mode .coherence-narrative-tabs button:focus-visible { outline: 2px solid #315b47; outline-offset: 2px; }
+.coherence-mode .coherence-narrative-panel { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.4fr); gap: 20px; padding: 0; }
+.coherence-mode .coherence-narrative-panel[hidden] { display: none; }
+.coherence-mode .coherence-narrative-panel:focus { outline: none; }
+.coherence-mode .coherence-narrative-side, .coherence-mode .coherence-signal-side { min-width: 0; }
+.coherence-mode .coherence-narrative-panel h3 { color: #805239; font-size: .875rem; line-height: 1.3; text-transform: uppercase; letter-spacing: .04em; margin: 0 0 10px; }
+.coherence-mode .coherence-narrative-texts { display: grid; gap: 9px; }
+.coherence-mode .coherence-narrative-panel textarea { min-height: 44px; height: 44px; padding: 6px 8px; }
+.coherence-mode .coherence-signal-choices, .coherence-mode .coherence-signal-texts { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.1fr); gap: 14px; }
+.coherence-mode .coherence-signal-choices { margin-bottom: 14px; }
+.coherence-mode .coherence-signal-choices .coherence-inline-choice > div { display: grid; gap: 3px; }
+.coherence-mode .coherence-signal-choices .coherence-inline-choice label { min-height: 23px; }
+.coherence-mode .coherence-signal-texts .coherence-field label { min-height: 38px; }
+.coherence-mode .coherence-signal-texts textarea { height: 62px; min-height: 62px; }
+@media (max-width: 760px) {
+  .coherence-mode .coherence-narrative-tabs { gap: 5px; }
+  .coherence-mode .coherence-narrative-tabs button { padding: 8px 9px; flex-direction: column; gap: 2px; }
+  .coherence-mode .coherence-narrative-panel { grid-template-columns: 1fr; gap: 20px; }
+  .coherence-mode .coherence-signal-texts { grid-template-columns: 1fr; }
+  .coherence-mode .coherence-signal-texts .coherence-field label { min-height: 0; }
+}
+.coherence-mode .coherence-actions .assessment-actions { padding: 0; margin: 0; border: 0; gap: 10px; }
+/* Avoid inherited form spacing adding an extra page below the compact worksheet. */
+.coherence-mode .workspace-header { height: 44px; min-height: 44px; }
+.coherence-mode main { padding-top: 12px; }
+.coherence-mode .coherence-heading { margin-bottom: 8px; gap: 12px; }
+.coherence-mode .coherence-progress { margin-bottom: 10px; }
+.coherence-mode .coherence-section-heading { margin-bottom: 10px; }
+.coherence-mode .coherence-layout .step-button { padding: 4px 6px; line-height: 1.25; min-height: 39px; }
+.coherence-mode .coherence-layout .step-button > span { width: 23px; height: 23px; }
+.coherence-mode .notice { padding: 7px 10px; margin-bottom: 9px; }
+.coherence-mode .coherence-bar-space { height: clamp(100px, 18vh, 160px); }
+.coherence-mode .coherence-actions { padding-top: 12px; }
+@media (max-width: 760px) {
+  .coherence-mode .workspace-header { height: auto; min-height: 44px; }
+  .coherence-mode .coherence-layout .step-button { min-height: 43px; padding: 5px 4px; }
+  .coherence-mode .coherence-bar-space { height: 140px; }
+}
+
+/* Keep the full worksheet and actions visible on typical laptop-height displays. */
+@media (min-width: 1100px) and (min-height: 650px) and (max-height: 900px) {
+  .coherence-mode .workspace-header { height: 36px; min-height: 36px; }
+  .coherence-mode main { padding-top: 10px; }
+  .coherence-mode .coherence-heading { margin-bottom: 6px; }
+  .coherence-mode .coherence-heading > div { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 14px; }
+  .coherence-mode .coherence-heading h1 { font-size: 20px; }
+  .coherence-mode .coherence-heading .eyebrow { margin: 0; }
+  .coherence-mode .coherence-heading > p { display: none; }
+  .coherence-mode .coherence-progress { margin-bottom: 8px; }
+  .coherence-mode .notice { padding: 6px 10px; margin-bottom: 8px; }
+  .coherence-mode .question-panel.coherence-sheet { padding: 12px 16px; }
+  .coherence-mode .coherence-section-heading { margin-bottom: 10px; }
+  .coherence-mode .coherence-section-heading h2 { font-size: 23px; }
+  .coherence-mode .coherence-narrative-tabs { margin-bottom: 8px; }
+  .coherence-mode .coherence-narrative-tabs button { padding: 7px 12px; min-height: 32px; }
+  .coherence-mode .coherence-narrative-panel h3 { margin-top: 2px; margin-bottom: 8px; }
+  .coherence-mode .coherence-section-4 .coherence-inline-choice > div { gap: 3px 8px; }
+  .coherence-mode .coherence-section-4 .coherence-inline-choice label { min-height: 20px; }
+  .coherence-mode .coherence-actions { padding-top: 10px; }
+  .coherence-mode .coherence-actions .button { min-height: 36px; padding: 8px 17px; }
+}
+@media (min-width: 1100px) and (min-height: 650px) and (max-height: 900px) {
+  .coherence-mode .coherence-moves textarea { min-height: 54px; height: 54px; }
+  .coherence-mode .coherence-moves td { padding: 5px; }
+  .coherence-mode .coherence-moves .coherence-inline-choice label { min-height: 22px; }
+  .coherence-mode .coherence-section-6 .coherence-bottom-prompts { margin-top: 10px; }
+  .coherence-mode .coherence-section-6 .coherence-bottom-prompts textarea { min-height: 44px; height: 44px; }
+}
