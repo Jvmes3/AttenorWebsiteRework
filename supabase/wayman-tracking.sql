@@ -223,6 +223,12 @@ revoke all privileges on function public.submit_wayman_assessment(uuid, text, bi
   from public, anon, authenticated;
 grant execute on function public.submit_wayman_assessment(uuid, text, bigint, text, text, text, jsonb)
   to service_role;
+
+-- Anonymous clients must not bypass grading by inserting their own scores.
+alter table public.wayman_submissions enable row level security;
+alter table public.wayman_responses enable row level security;
+revoke all privileges on public.wayman_submissions, public.wayman_responses
+  from anon, authenticated;
 comment on function public.submit_wayman_assessment(uuid, text, bigint, text, text, text, jsonb)
   is 'Server-only benchmark save: validate membership, grade and store atomically, preserve number/year/teacher, deduplicate identical attempt UUIDs.';
 

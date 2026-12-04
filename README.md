@@ -169,6 +169,8 @@ Attenor’s test store or server memory. Benchmark 1's seven supplied questions 
 Ethan's project with the user-approved inferred key. `supabase/wayman-question-access.sql` records
 the column permissions that keep correct answers and explanations private. The question import
 containing that key is deliberately kept out of the public repository.
+Direct anonymous writes to submission and response tables are revoked; the backend's verified
+attempt cookie and server-only grading function are required to save scored attempts.
 
 ### Private Client Portal and access permissions
 
