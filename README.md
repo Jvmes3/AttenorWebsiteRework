@@ -260,3 +260,18 @@ they are not combined with new five-point responses for averages or readiness th
 No database connection settings or production deployment changed for this form revision.
 
 Review locally with `npm run dev`, open `/portal`, and use the preview accounts listed above.
+
+### Production release — December 3, 2026
+
+The production release uses the reviewed portal permissions and compact post-workshop check.
+Production accounts and assigned sessions are configured explicitly through Vercel's server-only
+environment settings, with the same admin, Wayman, and leadership credentials approved for this
+release. The code continues to reject preview fallback accounts in production. Existing Impact
+document-account settings are preserved, and practice responses remain under `environment=test`.
+
+The website database's response limit is 102,400 bytes, allowing the API's 100,000-byte v2
+payload plus PostgreSQL JSON formatting overhead. Existing deployments can apply
+`supabase/migrations/20261203_expand_portal_response_payload_limit.sql`; fresh setups use the
+same limit in `supabase/portal-setup.sql`. This changes no questions, layouts, records, or access
+policies. Ethan's additional tables still require their corresponding API integration before
+new dashboard features can use them.

@@ -38,7 +38,8 @@ create table if not exists public.portal_assessment_responses (
   session_id text not null,
   participant_id uuid,
   type text not null check (type in ('leadership', 'benchmark')),
-  payload jsonb not null check (jsonb_typeof(payload) = 'object' and octet_length(payload::text) <= 20000),
+  -- Allow the API's 100,000-byte v2 payload plus jsonb's formatting overhead.
+  payload jsonb not null check (jsonb_typeof(payload) = 'object' and octet_length(payload::text) <= 102400),
   submitted_at timestamptz not null default now(),
   primary key (environment, id),
   foreign key (environment, session_id) references public.portal_assessment_sessions(environment, id),
