@@ -5,6 +5,10 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/facilitator-charts/",
+      "destination": "/api/facilitator_charts"
+    },
+    {
       "source": "/facilitator-charts",
       "destination": "/api/facilitator_charts"
     },

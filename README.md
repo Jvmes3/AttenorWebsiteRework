@@ -143,8 +143,9 @@ After a Preview setting changes, publish a new test-branch deployment before che
 Keep all service credentials out of HTML, browser JavaScript, Git, URLs, and `NEXT_PUBLIC_*` values.
 All functions must share a stable `SESSION_SECRET` of at least 32 random characters.
 
-Live Wayman saves remain disabled until Ronetta/Ethan provide and verify the actual schema and
-approved server-side connection. The prepared RPC adapter requires both
+Live Wayman saves use the approved server-only function in `supabase/wayman-tracking.sql`.
+The function was checked with rollback-only grading, retry, identity, session, and membership
+validation. Production configuration requires both
 `WAYMAN_SUBMISSIONS_ENABLED=1` and `WAYMAN_SUBMIT_RPC=<approved-function-name>`, and calls:
 
 ```json
@@ -160,11 +161,14 @@ approved server-side connection. The prepared RPC adapter requires both
 ```
 
 `p_student_code` is the compatibility field for the assigned student number; it is not an account.
-Confirm this contract against the supplied schema before enabling it. The approved function must
+The approved function must
 validate question/assessment membership, preserve the school-year/number identity and teacher,
 save atomically, and deduplicate the submission UUID. It must return
 `{"id":"<same-attempt-uuid>","submittedAt":"<ISO-8601-timestamp>"}`. No live save falls back to
-Attenor’s test store or server memory. No schema or function in Ronetta’s project has been changed.
+Attenor’s test store or server memory. Benchmark 1's seven supplied questions were imported into
+Ethan's project with the user-approved inferred key. `supabase/wayman-question-access.sql` records
+the column permissions that keep correct answers and explanations private. The question import
+containing that key is deliberately kept out of the public repository.
 
 ### Private Client Portal and access permissions
 
