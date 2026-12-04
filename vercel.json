@@ -5,6 +5,14 @@
   "cleanUrls": true,
   "rewrites": [
     {
+      "source": "/facilitator-charts",
+      "destination": "/api/facilitator_charts"
+    },
+    {
+      "source": "/facilitator-charts/:path*",
+      "destination": "/api/facilitator_charts"
+    },
+    {
       "source": "/api/assessment-session",
       "destination": "/api/assessments?operation=session"
     },
@@ -58,6 +66,11 @@
   "functions": {
     "api/impact-document.js": {
       "includeFiles": "api/_assets/**"
+    },
+    "api/facilitator_charts.py": {
+      "includeFiles": "{streamlit_dashboard/**,streamlit_dashboard/.streamlit/config.toml}",
+      "excludeFiles": "{node_modules/**,.vercel/**,.git/**,assets/**,resources/**,api/_assets/**,api/_lib/**,tests/**,**/__pycache__/**,streamlit_dashboard/test_*.py,*.pdf,*.docx}",
+      "maxDuration": 300
     }
   },
   "headers": [
@@ -273,9 +286,41 @@
           "value": "same-origin"
         }
       ]
+    },
+    {
+      "source": "/facilitator-charts/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self'"
+        }
+      ]
     }
   ],
   "redirects": [
+    {
+      "source": "/facilitator-charts/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "wayman.attenorcollab.com"
+        }
+      ],
+      "destination": "/",
+      "permanent": false
+    },
     {
       "source": "/:page(portal|assessments|profile|facilitator|login|impact|index)",
       "has": [

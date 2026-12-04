@@ -275,3 +275,24 @@ payload plus PostgreSQL JSON formatting overhead. Existing deployments can apply
 same limit in `supabase/portal-setup.sql`. This changes no questions, layouts, records, or access
 policies. Ethan's additional tables still require their corresponding API integration before
 new dashboard features can use them.
+
+### Interactive facilitator charts
+
+Streamlit and Plotly run in a same-origin Python ASGI function under `/facilitator-charts/`.
+The function checks the existing facilitator cookie on HTTP requests, WebSocket connections,
+and chart reruns. Client accounts and the student hostname cannot access it. The charts read
+only the current environment and selected leadership session; practice data remains separate
+from production. Chart dependencies are pinned in `requirements.txt`.
+
+The Facilitator view shows interactive alignment bars, leadership mirror ratings, enabling
+condition bars, and coherence summary pie charts. The Individual responses tab keeps the
+selected calibration's full answers open across refreshes and highlights its choices against
+the matching team cohort. Earlier guide formats retain their original alignment scale.
+
+For local development, install `requirements.txt` into `.vercel/streamlit-venv`, set a shared
+`SESSION_SECRET` in `.env.local`, and run `npm run dev` and `npm run dev:charts` in separate
+terminals. The local portal proxies chart HTTP/WebSocket requests to loopback port 8513.
+
+Production benchmark dashboards use Ethan's graded submissions for the configured school year.
+Only aggregate grade fields cross the adapter; student numbers, teachers, answer keys, and
+individual answers are excluded. Test-production continues to use its existing practice records.

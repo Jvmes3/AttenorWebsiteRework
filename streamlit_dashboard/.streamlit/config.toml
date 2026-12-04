@@ -1,0 +1,19 @@
+[server]
+baseUrlPath = "facilitator-charts"
+headless = true
+enableStaticServing = false
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#315b4a"
+backgroundColor = "#fafbf8"
+secondaryBackgroundColor = "#edf2ec"
+textColor = "#233c32"

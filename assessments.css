@@ -2568,3 +2568,23 @@ main:focus {
 .client-service-grid .button { margin-top: 18px; }
 .client-assignment { padding: 20px 0; border-top: 1px solid #dce2de; margin-top: 20px; }
 .client-assignment strong { font-size: 1rem; }
+
+.admin-tabs { flex-wrap: wrap; }
+.admin-tabs button { font-size: 1rem; line-height: 1.5; }
+.individual-response-toolbar { flex-wrap: wrap; align-items: end; }
+.individual-response-toolbar .field { flex: 1 1 260px; margin-bottom: 0; }
+.individual-response-toolbar label,
+.individual-response-toolbar select { font-size: 1rem; }
+.individual-response-toolbar .connection-state { flex: 1 1 100%; font-size: .875rem; }
+.individual-response-heading h2 { margin: 24px 0 8px; font-size: 1.6rem; }
+.individual-response-heading p,
+.individual-tab-note { font-size: 1rem; line-height: 1.7; }
+.individual-charts:empty { display: none; }
+.individual-answer-content { margin-top: 28px; }
+.individual-answer-section { background: white; padding: 24px; border: 1px solid var(--line); border-radius: 12px; margin: 18px 0; }
+.individual-answer-section h3 { font-family: var(--sans); font-size: 1.2rem; margin: 0 0 8px; }
+@media (max-width: 640px) {
+  .admin-tabs { gap: 16px; }
+  .admin-tabs button { font-size: .95rem; padding-bottom: 10px; }
+  .individual-answer-section { padding: 18px; }
+}

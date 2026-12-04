@@ -1,0 +1,1465 @@
+{
+  "format": "post-workshop-v1",
+  "sections": [
+    {
+      "name": "Calibration check",
+      "stage": "Discover · Frame the decision",
+      "title": "What are we actually trying to accomplish?",
+      "intro": "Record the calibration from your completed in-person session.",
+      "fields": [
+        {
+          "id": "alignment",
+          "label": "After everyone shares, how aligned were our answers?",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Leadership mirror",
+      "stage": "Discover · Leadership mirror",
+      "title": "Can I lead what we are asking others to execute?",
+      "intro": "Transfer the five leadership ratings from your completed guide.",
+      "fields": [
+        {
+          "id": "mirror0",
+          "label": "Understand — I can explain the strategy clearly without relying on a deck.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        },
+        {
+          "id": "mirror1",
+          "label": "Believe — I understand why these priorities matter and can name where I still have doubts.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        },
+        {
+          "id": "mirror2",
+          "label": "Communicate — I can facilitate a meaningful conversation about the strategy with others.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        },
+        {
+          "id": "mirror3",
+          "label": "Model — My decisions, time, language, and behavior reinforce what I say matters.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        },
+        {
+          "id": "mirror4",
+          "label": "Lead — I have the knowledge, skill, and courage to address resistance, ambiguity, and accountability.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Enabling conditions",
+      "stage": "Design · Build the conditions",
+      "title": "Have we created an environment where the strategy can succeed?",
+      "intro": "Record Clear or Needs Work for each enabling condition from your workshop.",
+      "fields": [
+        {
+          "id": "condition0",
+          "label": "Ownership",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "condition1",
+          "label": "Decision rights",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "condition2",
+          "label": "Accountability",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "condition3",
+          "label": "Meeting cadence",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "condition4",
+          "label": "Data / KPI review",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "condition5",
+          "label": "Resources / capacity",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "condition6",
+          "label": "Learning / development",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "condition7",
+          "label": "Shared language / communication",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Barriers and assumptions",
+      "stage": "Decode · Find the signal",
+      "title": "What is getting in the way?",
+      "intro": "Decode up to three recurring narratives. Complete the first; leave additional narratives blank if they are not needed.",
+      "fields": [
+        {
+          "id": "narrative0",
+          "label": "Narrative 1: we hear / believe",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "underneath0",
+          "label": "What might be underneath it?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "test0",
+          "label": "How will we test or address it?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "barrier0",
+          "label": "Barrier type",
+          "options": [
+            "Belief",
+            "Skill",
+            "Trust",
+            "Time / Capacity",
+            "System"
+          ],
+          "optional": false,
+          "multiple": true
+        },
+        {
+          "id": "evidence0",
+          "label": "Evidence check",
+          "options": [
+            "Evidence supports this",
+            "Evidence complicates this",
+            "We need more evidence"
+          ],
+          "optional": false,
+          "multiple": true
+        },
+        {
+          "id": "perspective0",
+          "label": "Whose perspective is missing?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "assumption0",
+          "label": "What are we treating as fixed that may actually be changeable?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "narrative1",
+          "label": "Narrative 2: we hear / believe",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "underneath1",
+          "label": "What might be underneath it?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "test1",
+          "label": "How will we test or address it?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "barrier1",
+          "label": "Barrier type",
+          "options": [
+            "Belief",
+            "Skill",
+            "Trust",
+            "Time / Capacity",
+            "System"
+          ],
+          "optional": true,
+          "multiple": true
+        },
+        {
+          "id": "evidence1",
+          "label": "Evidence check",
+          "options": [
+            "Evidence supports this",
+            "Evidence complicates this",
+            "We need more evidence"
+          ],
+          "optional": true,
+          "multiple": true
+        },
+        {
+          "id": "perspective1",
+          "label": "Whose perspective is missing?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "assumption1",
+          "label": "What are we treating as fixed that may actually be changeable?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "narrative2",
+          "label": "Narrative 3: we hear / believe",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "underneath2",
+          "label": "What might be underneath it?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "test2",
+          "label": "How will we test or address it?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "barrier2",
+          "label": "Barrier type",
+          "options": [
+            "Belief",
+            "Skill",
+            "Trust",
+            "Time / Capacity",
+            "System"
+          ],
+          "optional": true,
+          "multiple": true
+        },
+        {
+          "id": "evidence2",
+          "label": "Evidence check",
+          "options": [
+            "Evidence supports this",
+            "Evidence complicates this",
+            "We need more evidence"
+          ],
+          "optional": true,
+          "multiple": true
+        },
+        {
+          "id": "perspective2",
+          "label": "Whose perspective is missing?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "assumption2",
+          "label": "What are we treating as fixed that may actually be changeable?",
+          "options": null,
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "Observable reality",
+      "stage": "Decode · Observable reality",
+      "title": "If the strategy is alive, what should we see and hear?",
+      "intro": "Connect espoused strategy to observable reality.",
+      "fields": [
+        {
+          "id": "seeHear",
+          "label": "What should we see in classrooms, schools, central-office meetings, team meetings, or leadership routines?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "leadersExplain",
+          "label": "What should principals, team leads, or department leaders be able to explain?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "staffExperience",
+          "label": "What should teachers, school-based staff, or central-office staff experience differently?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "communityExperience",
+          "label": "What should students, families, educators, and the broader community experience differently?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "divergence",
+          "label": "Where might stated priorities and observable reality diverge?",
+          "options": null,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Implementation",
+      "stage": "Deploy · Move with clarity",
+      "title": "What does implementation look like from here?",
+      "intro": "Identify up to three priority moves. Use a role or team for ownership when possible. Complete every field for each move you add.",
+      "fields": [
+        {
+          "id": "move0",
+          "label": "Priority move 1",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "owner0",
+          "label": "Owner",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "signal0",
+          "label": "90-day signal",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "result0",
+          "label": "1-year result",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "cadence0",
+          "label": "Check-in / cadence",
+          "options": [
+            "Weekly",
+            "Monthly",
+            "Quarterly",
+            "Annually"
+          ],
+          "optional": false
+        },
+        {
+          "id": "move1",
+          "label": "Priority move 2",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "owner1",
+          "label": "Owner",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "signal1",
+          "label": "90-day signal",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "result1",
+          "label": "1-year result",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "cadence1",
+          "label": "Check-in / cadence",
+          "options": [
+            "Weekly",
+            "Monthly",
+            "Quarterly",
+            "Annually"
+          ],
+          "optional": true
+        },
+        {
+          "id": "move2",
+          "label": "Priority move 3",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "owner2",
+          "label": "Owner",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "signal2",
+          "label": "90-day signal",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "result2",
+          "label": "1-year result",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "cadence2",
+          "label": "Check-in / cadence",
+          "options": [
+            "Weekly",
+            "Monthly",
+            "Quarterly",
+            "Annually"
+          ],
+          "optional": true
+        },
+        {
+          "id": "earlySignal",
+          "label": "What would be an early signal that implementation is working?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "changeCourse",
+          "label": "What would tell us we need to change course?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "nextCheckin",
+          "label": "What must happen before the next leadership-team check-in?",
+          "options": null,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Future readiness",
+      "stage": "Deploy · Future readiness",
+      "title": "Are we building for the future we say we want?",
+      "intro": "Use an article, video, data point, stakeholder insight, or emerging signal to stress-test the strategy.",
+      "fields": [
+        {
+          "id": "futureSignal",
+          "label": "What signal, trend, or emerging development are we reacting to?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "futureQuestions",
+          "label": "What does this make us question about our current strategy?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "futureCapacity",
+          "label": "Are stakeholders developing the capacities they will need in that future? What evidence tells us?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "futureTools",
+          "label": "Which current tools, structures, or approaches are helping us get there? Which may not?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "futureAssumption",
+          "label": "What assumption should we test next?",
+          "options": null,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Team coherence summary",
+      "stage": "Team coherence summary",
+      "title": "What became visible?",
+      "intro": "After team discussion, record the shared leadership diagnosis. These are calibration categories, not numerical scores.",
+      "fields": [
+        {
+          "id": "summary0",
+          "label": "Strategic clarity",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary1",
+          "label": "Leadership belief / ownership",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary2",
+          "label": "Enabling conditions",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary3",
+          "label": "Capabilities / behaviors",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary4",
+          "label": "Evidence / assumptions",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary5",
+          "label": "Future readiness",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "clearAbout",
+          "label": "We are clear about…",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "resolve",
+          "label": "We need to resolve…",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "nextMove",
+          "label": "Our next leadership move is…",
+          "options": null,
+          "optional": false
+        }
+      ]
+    }
+  ],
+  "legacySections": [
+    {
+      "name": "Strategic clarity",
+      "stage": "Discover · Frame the decision",
+      "title": "What are we actually trying to accomplish?",
+      "intro": "Complete the strategy questions independently, then record the calibration after everyone shares.",
+      "fields": [
+        {
+          "id": "northStar",
+          "label": "In one sentence, what is our North Star or most important long-term outcome?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "outcomes",
+          "label": "What are the three most important outcomes we are accountable for producing?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "strategies",
+          "label": "What are the 2–3 strategies we believe will get us there? Rank them in order of importance.",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "kpis",
+          "label": "What KPIs or indicators tell us whether we are making progress?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "alignment",
+          "label": "Calibration check: after everyone shares, how aligned were our answers?",
+          "options": [
+            "Highly aligned",
+            "Mostly aligned",
+            "Partially aligned",
+            "Not aligned"
+          ],
+          "optional": false
+        },
+        {
+          "id": "strategyDifferences",
+          "label": "What differences or ambiguities became visible?",
+          "options": null,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Leadership mirror",
+      "stage": "Discover · Leadership mirror",
+      "title": "Can I lead what we are asking others to execute?",
+      "intro": "Reflect on your own leadership before evaluating the team or the system. Use the guide’s 1–5 scale.",
+      "fields": [
+        {
+          "id": "mirror0",
+          "label": "Understand — I can explain the strategy clearly without relying on a deck.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        },
+        {
+          "id": "mirrorEvidence0",
+          "label": "Understand: evidence / reflection",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "mirror1",
+          "label": "Believe — I understand why these priorities matter and can name where I still have doubts.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        },
+        {
+          "id": "mirrorEvidence1",
+          "label": "Believe: evidence / reflection",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "mirror2",
+          "label": "Communicate — I can facilitate a meaningful conversation about the strategy with others.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        },
+        {
+          "id": "mirrorEvidence2",
+          "label": "Communicate: evidence / reflection",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "mirror3",
+          "label": "Model — My decisions, time, language, and behavior reinforce what I say matters.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        },
+        {
+          "id": "mirrorEvidence3",
+          "label": "Model: evidence / reflection",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "mirror4",
+          "label": "Lead — I have the knowledge, skill, and courage to address resistance, ambiguity, and accountability.",
+          "options": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "optional": false
+        },
+        {
+          "id": "mirrorEvidence4",
+          "label": "Lead: evidence / reflection",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "leadershipDifferences",
+          "label": "What differences or ambiguities became visible?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "leadershipDifferencesMore",
+          "label": "Additional differences or ambiguities (optional)",
+          "options": null,
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "Enabling conditions",
+      "stage": "Design · Build the conditions",
+      "title": "Have we created an environment where the strategy can succeed?",
+      "intro": "For each condition, choose Clear or Needs Work and record the evidence.",
+      "fields": [
+        {
+          "id": "condition0",
+          "label": "Ownership",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "conditionEvidence0",
+          "label": "Ownership: what evidence do we have?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "condition1",
+          "label": "Decision rights",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "conditionEvidence1",
+          "label": "Decision rights: what evidence do we have?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "condition2",
+          "label": "Accountability",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "conditionEvidence2",
+          "label": "Accountability: what evidence do we have?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "condition3",
+          "label": "Meeting cadence",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "conditionEvidence3",
+          "label": "Meeting cadence: what evidence do we have?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "condition4",
+          "label": "Data / KPI review",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "conditionEvidence4",
+          "label": "Data / KPI review: what evidence do we have?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "condition5",
+          "label": "Resources / capacity",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "conditionEvidence5",
+          "label": "Resources / capacity: what evidence do we have?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "condition6",
+          "label": "Learning / development",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "conditionEvidence6",
+          "label": "Learning / development: what evidence do we have?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "condition7",
+          "label": "Shared language / communication",
+          "options": [
+            "Clear",
+            "Needs Work"
+          ],
+          "optional": false
+        },
+        {
+          "id": "conditionEvidence7",
+          "label": "Shared language / communication: what evidence do we have?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "strongestCondition",
+          "label": "Which enabling condition is strongest? Why?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "riskCondition",
+          "label": "Which condition is most likely to undermine the strategy if we do not address it?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "learning",
+          "label": "What must people learn, understand, or do differently for the strategy to work?",
+          "options": null,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Barriers and assumptions",
+      "stage": "Decode · Find the signal",
+      "title": "What is getting in the way?",
+      "intro": "Decode up to three recurring narratives. Complete the first; leave additional narratives blank if they are not needed.",
+      "fields": [
+        {
+          "id": "narrative0",
+          "label": "Narrative 1: we hear / believe",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "underneath0",
+          "label": "What might be underneath it?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "test0",
+          "label": "How will we test or address it?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "barrier0",
+          "label": "Barrier type",
+          "options": [
+            "Belief",
+            "Skill",
+            "Trust",
+            "Time / Capacity",
+            "System"
+          ],
+          "optional": false
+        },
+        {
+          "id": "evidence0",
+          "label": "Evidence check",
+          "options": [
+            "Evidence supports this",
+            "Evidence complicates this",
+            "We need more evidence"
+          ],
+          "optional": false
+        },
+        {
+          "id": "perspective0",
+          "label": "Whose perspective is missing?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "assumption0",
+          "label": "What are we treating as fixed that may actually be changeable?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "narrative1",
+          "label": "Narrative 2: we hear / believe",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "underneath1",
+          "label": "What might be underneath it?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "test1",
+          "label": "How will we test or address it?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "barrier1",
+          "label": "Barrier type",
+          "options": [
+            "Belief",
+            "Skill",
+            "Trust",
+            "Time / Capacity",
+            "System"
+          ],
+          "optional": true
+        },
+        {
+          "id": "evidence1",
+          "label": "Evidence check",
+          "options": [
+            "Evidence supports this",
+            "Evidence complicates this",
+            "We need more evidence"
+          ],
+          "optional": true
+        },
+        {
+          "id": "perspective1",
+          "label": "Whose perspective is missing?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "assumption1",
+          "label": "What are we treating as fixed that may actually be changeable?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "narrative2",
+          "label": "Narrative 3: we hear / believe",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "underneath2",
+          "label": "What might be underneath it?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "test2",
+          "label": "How will we test or address it?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "barrier2",
+          "label": "Barrier type",
+          "options": [
+            "Belief",
+            "Skill",
+            "Trust",
+            "Time / Capacity",
+            "System"
+          ],
+          "optional": true
+        },
+        {
+          "id": "evidence2",
+          "label": "Evidence check",
+          "options": [
+            "Evidence supports this",
+            "Evidence complicates this",
+            "We need more evidence"
+          ],
+          "optional": true
+        },
+        {
+          "id": "perspective2",
+          "label": "Whose perspective is missing?",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "assumption2",
+          "label": "What are we treating as fixed that may actually be changeable?",
+          "options": null,
+          "optional": true
+        }
+      ]
+    },
+    {
+      "name": "Observable reality",
+      "stage": "Decode · Observable reality",
+      "title": "If the strategy is alive, what should we see and hear?",
+      "intro": "Connect espoused strategy to observable reality.",
+      "fields": [
+        {
+          "id": "seeHear",
+          "label": "What should we see in classrooms, schools, central-office meetings, team meetings, or leadership routines?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "leadersExplain",
+          "label": "What should principals, team leads, or department leaders be able to explain?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "staffExperience",
+          "label": "What should teachers, school-based staff, or central-office staff experience differently?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "communityExperience",
+          "label": "What should students, families, educators, and the broader community experience differently?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "divergence",
+          "label": "Where might stated priorities and observable reality diverge?",
+          "options": null,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Implementation",
+      "stage": "Deploy · Move with clarity",
+      "title": "What does implementation look like from here?",
+      "intro": "Identify up to three priority moves. Use a role or team for ownership when possible. Complete every field for each move you add.",
+      "fields": [
+        {
+          "id": "move0",
+          "label": "Priority move 1",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "owner0",
+          "label": "Owner",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "signal0",
+          "label": "90-day signal",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "result0",
+          "label": "1-year result",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "cadence0",
+          "label": "Check-in / cadence",
+          "options": [
+            "Weekly",
+            "Monthly",
+            "Quarterly",
+            "Annually"
+          ],
+          "optional": false
+        },
+        {
+          "id": "move1",
+          "label": "Priority move 2",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "owner1",
+          "label": "Owner",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "signal1",
+          "label": "90-day signal",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "result1",
+          "label": "1-year result",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "cadence1",
+          "label": "Check-in / cadence",
+          "options": [
+            "Weekly",
+            "Monthly",
+            "Quarterly",
+            "Annually"
+          ],
+          "optional": true
+        },
+        {
+          "id": "move2",
+          "label": "Priority move 3",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "owner2",
+          "label": "Owner",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "signal2",
+          "label": "90-day signal",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "result2",
+          "label": "1-year result",
+          "options": null,
+          "optional": true
+        },
+        {
+          "id": "cadence2",
+          "label": "Check-in / cadence",
+          "options": [
+            "Weekly",
+            "Monthly",
+            "Quarterly",
+            "Annually"
+          ],
+          "optional": true
+        },
+        {
+          "id": "earlySignal",
+          "label": "What would be an early signal that implementation is working?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "changeCourse",
+          "label": "What would tell us we need to change course?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "nextCheckin",
+          "label": "What must happen before the next leadership-team check-in?",
+          "options": null,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Future readiness",
+      "stage": "Deploy · Future readiness",
+      "title": "Are we building for the future we say we want?",
+      "intro": "Use an article, video, data point, stakeholder insight, or emerging signal to stress-test the strategy.",
+      "fields": [
+        {
+          "id": "futureSignal",
+          "label": "What signal, trend, or emerging development are we reacting to?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "futureQuestions",
+          "label": "What does this make us question about our current strategy?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "futureCapacity",
+          "label": "Are stakeholders developing the capacities they will need in that future? What evidence tells us?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "futureTools",
+          "label": "Which current tools, structures, or approaches are helping us get there? Which may not?",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "futureAssumption",
+          "label": "What assumption should we test next?",
+          "options": null,
+          "optional": false
+        }
+      ]
+    },
+    {
+      "name": "Team coherence summary",
+      "stage": "Team coherence summary",
+      "title": "What became visible?",
+      "intro": "After team discussion, record the shared leadership diagnosis. These are calibration categories, not numerical scores.",
+      "fields": [
+        {
+          "id": "summary0",
+          "label": "Strategic clarity",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary1",
+          "label": "Leadership belief / ownership",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary2",
+          "label": "Enabling conditions",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary3",
+          "label": "Capabilities / behaviors",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary4",
+          "label": "Evidence / assumptions",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "summary5",
+          "label": "Future readiness",
+          "options": [
+            "Aligned",
+            "Mixed",
+            "Needs Attention"
+          ],
+          "optional": false
+        },
+        {
+          "id": "clearAbout",
+          "label": "We are clear about…",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "resolve",
+          "label": "We need to resolve…",
+          "options": null,
+          "optional": false
+        },
+        {
+          "id": "nextMove",
+          "label": "Our next leadership move is…",
+          "options": null,
+          "optional": false
+        }
+      ]
+    }
+  ],
+  "alignment": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+  ],
+  "alignmentLabels": [
+    "Not aligned",
+    "Slightly aligned",
+    "Partially aligned",
+    "Mostly aligned",
+    "Highly aligned"
+  ],
+  "legacyAlignment": [
+    "Highly aligned",
+    "Mostly aligned",
+    "Partially aligned",
+    "Not aligned"
+  ],
+  "mirror": [
+    [
+      "Understand",
+      "I can explain the strategy clearly without relying on a deck."
+    ],
+    [
+      "Believe",
+      "I understand why these priorities matter and can name where I still have doubts."
+    ],
+    [
+      "Communicate",
+      "I can facilitate a meaningful conversation about the strategy with others."
+    ],
+    [
+      "Model",
+      "My decisions, time, language, and behavior reinforce what I say matters."
+    ],
+    [
+      "Lead",
+      "I have the knowledge, skill, and courage to address resistance, ambiguity, and accountability."
+    ]
+  ],
+  "conditions": [
+    "Ownership",
+    "Decision rights",
+    "Accountability",
+    "Meeting cadence",
+    "Data / KPI review",
+    "Resources / capacity",
+    "Learning / development",
+    "Shared language / communication"
+  ],
+  "summary": [
+    "Aligned",
+    "Mixed",
+    "Needs Attention"
+  ],
+  "summaryDimensions": [
+    "Strategic clarity",
+    "Leadership belief / ownership",
+    "Enabling conditions",
+    "Capabilities / behaviors",
+    "Evidence / assumptions",
+    "Future readiness"
+  ]
+}

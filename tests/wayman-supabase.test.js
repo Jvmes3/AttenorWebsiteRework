@@ -46,3 +46,45 @@ test('database authentication errors produce no false success and cross-project 
   process.env.WAYMAN_SUPABASE_JWKS_URL = 'https://website.supabase.co/auth/v1/.well-known/jwks.json';
   assert.throws(() => server.connectionEnv(), /must belong to the Wayman project/);
 });
+
+test('live submission queries use only Ethan secret, scoped grade columns, and complete pagination', async context => {
+  configured(context);
+  process.env.WAYMAN_SUPABASE_SECRET_KEY = 'sb_secret_ethan_only';
+  const requests = [];
+  const record = { assessment_id: 1, score: 5, total_questions: 7, percent_correct: 71.43, submitted_at: '2026-12-04T15:00:00Z', school_year: '2026-2027', student_code: 'PRIVATE', teacher_name: 'PRIVATE', answers: ['PRIVATE'] };
+  context.mock.method(global, 'fetch', async (url, options) => {
+    const request = { url: new URL(url), headers: new Headers(options.headers), method: options.method };
+    requests.push(request);
+    return Response.json(Array.from({ length: requests.length === 1 ? 500 : 1 }, () => record));
+  });
+  const result = await server.submissions(1, '2026-2027');
+  assert.equal(result.length, 501);
+  assert.deepEqual(Object.keys(result[0]), ['assessment_id', 'score', 'total_questions', 'percent_correct', 'submitted_at', 'school_year']);
+  assert.equal(JSON.stringify(result).includes('PRIVATE'), false);
+  assert.equal(requests.length, 2);
+  for (const request of requests) {
+    assert.equal(request.url.origin, 'https://ethan.supabase.co');
+    assert.equal(request.url.pathname, '/rest/v1/wayman_submissions');
+    assert.equal(request.url.searchParams.get('assessment_id'), 'eq.1');
+    assert.equal(request.url.searchParams.get('school_year'), 'eq.2026-2027');
+    assert.equal(request.url.searchParams.get('select'), 'assessment_id,score,total_questions,percent_correct,submitted_at,school_year');
+    assert.equal(request.headers.get('apikey'), 'sb_secret_ethan_only');
+    assert.equal(JSON.stringify([...request.headers]).includes('website_only'), false);
+    assert.equal(request.method, 'GET');
+  }
+  assert.equal(requests[0].url.searchParams.get('offset'), '0');
+  assert.equal(requests[1].url.searchParams.get('offset'), '500');
+});
+
+test('live results fail closed on missing secret, wrong cohort, or an incomplete response', async context => {
+  configured(context);
+  const mocked = context.mock.method(global, 'fetch', () => { throw new Error('No request expected'); });
+  await assert.rejects(server.submissions(1, '2026-2027'), /secret key is not configured/);
+  assert.equal(mocked.mock.callCount(), 0);
+  process.env.WAYMAN_SUPABASE_SECRET_KEY = 'sb_secret_ethan_only';
+  await assert.rejects(server.submissions(1, '2026-2026'), /school-year setting/);
+  mocked.mock.mockImplementation(async () => Response.json([{ assessment_id: 2, school_year: '2026-2027' }]));
+  await assert.rejects(server.submissions(1, '2026-2027'), /could not be confirmed/);
+  mocked.mock.mockImplementation(async () => Response.json({ unexpected: 'not a complete result list' }));
+  await assert.rejects(server.submissions(1, '2026-2027'), /could not be confirmed/);
+});

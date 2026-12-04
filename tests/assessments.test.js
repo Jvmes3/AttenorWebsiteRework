@@ -326,7 +326,8 @@ test('version 2 results require a full version 2 cohort and retain categorical c
   assert.equal(before.ready, false);
   assert.equal(before.version2Count, 4);
   assert.equal(before.legacyCount, 1);
-  assert.equal(before.reflections, undefined);
+  assert.deepEqual(before.reflections.map(item => item.responseId), responses.slice(0, 4).map(item => item.id));
+  assert.equal(before.alignment, undefined);
   responses.push({ ...responses[0], id: randomUUID(), payload: { version: 2, answers: { ...answers, alignment: 'Not aligned', summary0: 'Needs Attention', condition0: 'Needs Work', mirror0: '5' } } });
   const after = (await call(api.admin, { cookie })).body.sessions[0].analytics;
   assert.equal(after.ready, true);
@@ -372,7 +373,8 @@ test('post-workshop averages and counts never combine the older four-category al
   assert.equal(before.trackerCount, 4);
   assert.equal(before.earlierFormCount, 5);
   assert.equal(before.format, coherenceV2.format);
-  assert.equal(before.reflections, undefined);
+  assert.deepEqual(before.reflections.map(item => item.responseId), responses.slice(0, 4).map(item => item.id));
+  assert.equal(before.alignment, undefined);
   responses.push({ ...responses[0], id: randomUUID(), payload: { version: 2, format: coherenceV2.format, answers: { ...answers, alignment: '1' } } });
   const after = (await call(api.admin, { cookie })).body.sessions[0].analytics;
   assert.equal(after.ready, true);

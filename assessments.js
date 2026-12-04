@@ -37,6 +37,9 @@
   let adminTimer = null;
   let pollBusy = false;
   let submitting = false;
+  const responseSelections = new Map();
+  let aggregateSignature = "";
+  let individualSignatures = { answers: "", charts: "", options: "" };
 
   function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
@@ -332,9 +335,9 @@
       step++; saveDraft(); renderLeadership(); focusMain();
     });
   }
-  function calibrationReview(answers, format = calibration.format) {
+  function calibrationReview(answers, format = calibration.format, expanded = false) {
     const reviewSections = format === calibration.format ? dimensions : calibration.legacySections;
-    return reviewSections.map((section, index) => `<details class="calibration-review"><summary>${esc(section.name)}</summary>${section.fields.filter(f => Array.isArray(answers[f.id]) ? answers[f.id].length : answers[f.id]).map(f => `<div class="calibration-answer"><strong>${esc(f.label)}</strong><p>${esc(f.id === "alignment" && format === calibration.format ? `${answers[f.id]} / 5 · ${calibration.alignmentLabels[Number(answers[f.id]) - 1]}` : Array.isArray(answers[f.id]) ? answers[f.id].join(", ") : answers[f.id])}</p></div>`).join('')}</details>`).join('');
+    return reviewSections.map((section, index) => `${expanded ? `<section class="individual-answer-section" aria-labelledby="answer-section-${index}"><h3 id="answer-section-${index}">${esc(section.name)}</h3>` : `<details class="calibration-review"><summary>${esc(section.name)}</summary>`}${section.fields.filter(f => Array.isArray(answers[f.id]) ? answers[f.id].length : answers[f.id]).map(f => `<div class="calibration-answer"><strong>${esc(f.label)}</strong><p>${esc(f.id === "alignment" && format === calibration.format ? `${answers[f.id]} / 5 · ${calibration.alignmentLabels[Number(answers[f.id]) - 1]}` : Array.isArray(answers[f.id]) ? answers[f.id].join(", ") : answers[f.id])}</p></div>`).join('')}${expanded ? '</section>' : '</details>'}`).join('');
   }
   function renderLeadershipReview() {
     const incomplete = dimensions.findIndex((_, index) => !sectionComplete(index));
@@ -426,7 +429,7 @@
     });
   }
   function adminHeading() {
-    return `${notice()}<div class="page-heading"><div><p class="eyebrow">Clarity, one conversation at a time</p><h1>Your facilitator workspace.</h1><p>A place for every team. A clear view of every session.</p></div><button class="button small secondary" id="adminLogout" type="button">Sign out</button></div><div class="admin-tabs" role="tablist" aria-label="Workspace views"><button role="tab" id="sessionsTab" aria-controls="sessionsPanel" tabindex="${adminTab === "sessions" ? 0 : -1}" aria-selected="${adminTab === "sessions"}" data-tab="sessions">Session management</button><button role="tab" id="dashboardTab" aria-controls="dashboardPanel" tabindex="${adminTab === "dashboard" ? 0 : -1}" aria-selected="${adminTab === "dashboard"}" data-tab="dashboard">Facilitator view</button></div>`;
+    return `${notice()}<div class="page-heading"><div><p class="eyebrow">Clarity, one conversation at a time</p><h1>Your facilitator workspace.</h1><p>A place for every team. A clear view of every session.</p></div><button class="button small secondary" id="adminLogout" type="button">Sign out</button></div><div class="admin-tabs" role="tablist" aria-label="Workspace views"><button role="tab" id="sessionsTab" aria-controls="sessionsPanel" tabindex="${adminTab === "sessions" ? 0 : -1}" aria-selected="${adminTab === "sessions"}" data-tab="sessions">Session management</button><button role="tab" id="dashboardTab" aria-controls="dashboardPanel" tabindex="${adminTab === "dashboard" ? 0 : -1}" aria-selected="${adminTab === "dashboard"}" data-tab="dashboard">Facilitator view</button><button role="tab" id="responsesTab" aria-controls="responsesPanel" tabindex="${adminTab === "responses" ? 0 : -1}" aria-selected="${adminTab === "responses"}" data-tab="responses">Individual responses</button></div>`;
   }
   function bindAdmin() {
     document.querySelector("#adminLogout").addEventListener("click", async (event) => {
@@ -439,7 +442,9 @@
       button.addEventListener("keydown", (event) => {
         if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
         event.preventDefault();
-        adminTab = event.key === "Home" ? "sessions" : event.key === "End" ? "dashboard" : adminTab === "sessions" ? "dashboard" : "sessions";
+        const tabs = ["sessions", "dashboard", "responses"];
+        const direction = event.key === "ArrowLeft" ? -1 : 1;
+        adminTab = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[tabs.length - 1] : tabs[(tabs.indexOf(adminTab) + direction + tabs.length) % tabs.length];
         renderAdmin();
         document.querySelector(`[data-tab="${adminTab}"]`).focus();
       });
@@ -447,6 +452,7 @@
   }
   function renderAdmin() {
     if (adminTab === "dashboard") return renderDashboard();
+    if (adminTab === "responses") return renderIndividualResponses();
     setView(`${adminHeading()}<section id="sessionsPanel" role="tabpanel" aria-labelledby="sessionsTab"><div class="admin-toolbar"><h2>Your sessions <span class="mini-label">(${adminSessions.length})</span></h2><button class="button small" id="newSession" type="button">+ Create a session</button></div><div id="sessionList">${adminSessions.length ? adminSessions.map((item) => `<article class="admin-session"><div class="session-top"><div><h3>${esc(item.name)}</h3><p>${esc(item.organization)} · ${item.type === "leadership" ? "Leadership Coherence Check" : `Grade 5 · Benchmark ${item.benchmark}`}</p></div><span class="pill ${item.status === "open" ? "" : "neutral"}">${item.status === "open" ? "Open" : item.status === "closed" ? "Closed" : "Coming soon"}</span></div><div class="session-url">${esc(fullUrl(item))}</div><div class="session-bottom"><span>${item.expectedParticipants ? `${item.expectedParticipants} expected participants` : "Student benchmark"} · <span data-session-count="${esc(item.slug)}">${item.responseCount === null ? "Response count pending" : `${item.responseCount} ${mode === "preview" ? "practice " : ""}${item.responseCount === 1 ? "response" : "responses"}`}</span></span><div><button class="text-link" data-copy="${esc(item.slug)}" type="button">Copy link</button>${item.status === "open" ? `<a class="text-link" href="${esc(routeFor(item))}" target="_blank" rel="noopener">Open session ↗</a>` : ""}<button class="text-link" data-view="${esc(item.slug)}" type="button">View session →</button></div></div></article>`).join("") : '<div class="empty-state">Create a session to get started.</div>'}</div></section><p class="status-message" id="adminStatus" role="status"></p>`, "Session management", "facilitator");
     bindAdmin();
     document.querySelector("#newSession").addEventListener("click", renderCreateSession);
@@ -487,8 +493,10 @@
   }
   function analyticsPanel(selected) {
     const analytics = selected.analytics;
+    const liveBenchmark = selected.type === "benchmark" && analytics?.source === "ethan-production";
+    const benchmarkSource = liveBenchmark ? `<p class="benchmark-source">${esc(analytics.sourceLabel || "Ethan production")} · ${esc(analytics.schoolYear)}</p>` : "";
     if (selected.type === "benchmark" && analytics?.ready && Number.isFinite(analytics.average)) {
-      return `<section class="analytics-panel"><p class="eyebrow">Saved benchmark results</p><h3>A clearer view of student progress.</h3><p>Based on ${esc(analytics.count)} saved responses with verified scores.</p><div class="stat-row"><div class="stat-card"><span>Average score</span><strong>${esc(Number(analytics.average).toFixed(1))}%</strong></div><div class="stat-card"><span>Score range</span><strong>${esc(analytics.min)}–${esc(analytics.max)}%</strong></div></div></section>`;
+      return `<section class="analytics-panel"><p class="eyebrow">Saved benchmark results</p><h3>A clearer view of student progress.</h3>${benchmarkSource}<p>Based on ${esc(analytics.count)} saved responses with verified scores.</p><div class="stat-row"><div class="stat-card"><span>Average score</span><strong>${esc(Number(analytics.average).toFixed(1))}%</strong></div><div class="stat-card"><span>Score range</span><strong>${esc(analytics.min)}–${esc(analytics.max)}%</strong></div></div></section>`;
     }
     if (selected.type === "leadership" && analytics?.version === 2) {
       const tracker = analytics.format === calibration.format;
@@ -496,7 +504,7 @@
       if (!analytics.ready) return `<section class="hold-panel"><p class="eyebrow">Version 2 · Team calibration</p><h3>Gather the team’s perspective.</h3>${note}<p>Calibration results appear after ${analytics.threshold} ${tracker ? "completed workshop entries" : "earlier guide submissions"}. Other formats do not count toward this threshold.</p></section>`;
       const counts = values => `<div class="calibration-counts">${Object.entries(values).map(([label, count]) => `<span>${esc(label)}: <strong>${count}</strong></span>`).join('')}</div>`;
       const alignmentResults = tracker ? `<p>Average alignment: <strong>${Number(analytics.alignmentAverage).toFixed(1)} / 5</strong></p>${(analytics.alignmentScale || []).map(({value, label}) => `<div class="analytics-dimension"><div><span>${esc(value)} · ${esc(label)}</span><strong>${esc(analytics.alignment[value] || 0)}</strong></div><div class="analytics-bar" role="img" aria-label="${esc(label)}: ${esc(analytics.alignment[value] || 0)} responses"><span style="width:${Math.max(0, Math.min(100, (analytics.alignment[value] || 0) / Math.max(1, analytics.count) * 100))}%"></span></div></div>`).join('')}` : counts(analytics.alignment);
-      return `<section class="analytics-panel calibration-results"><p class="eyebrow">Version 2 · Team calibration</p><h3>What became visible?</h3>${note}<p>Counts show the calibrations recorded by participants after discussion. Leadership mirror averages use the separate 1–5 self-reflection scale.</p><h4>Strategic alignment</h4>${alignmentResults}<h4>Leadership mirror</h4>${analytics.mirror.map(item => `<div class="analytics-dimension"><div><span>${esc(item.name)}</span><strong>${Number(item.average).toFixed(1)} / 5</strong></div><p>Response range: ${item.min}–${item.max}</p></div>`).join('')}<h4>Enabling conditions</h4>${analytics.conditions.map(item => `<strong>${esc(item.name)}</strong>${counts(item.counts)}`).join('')}<h4>Team coherence summary</h4>${analytics.summary.map(item => `<strong>${esc(item.name)}</strong>${counts(item.counts)}`).join('')}<h4>Evidence and implementation commitments</h4><p>Open each saved calibration to review narratives, evidence, owners, 90-day signals, one-year results, and check-in cadence.</p>${analytics.reflections.map((reflection, i) => `<details class="calibration-review"><summary>Calibration ${i + 1}</summary>${calibrationReview(reflection.answers, reflection.format || "full-guide-v2")}</details>`).join('')}</section>`;
+      return `<section class="analytics-panel calibration-results"><p class="eyebrow">Version 2 · Team calibration</p><h3>What became visible?</h3>${note}<p>Counts show the calibrations recorded by participants after discussion. Leadership mirror averages use the separate 1–5 self-reflection scale.</p><h4>Strategic alignment</h4>${alignmentResults}<h4>Leadership mirror</h4>${analytics.mirror.map(item => `<div class="analytics-dimension"><div><span>${esc(item.name)}</span><strong>${Number(item.average).toFixed(1)} / 5</strong></div><p>Response range: ${item.min}–${item.max}</p></div>`).join('')}<h4>Enabling conditions</h4>${analytics.conditions.map(item => `<strong>${esc(item.name)}</strong>${counts(item.counts)}`).join('')}<h4>Team coherence summary</h4>${analytics.summary.map(item => `<strong>${esc(item.name)}</strong>${counts(item.counts)}`).join('')}<p class="individual-tab-note">Open Individual responses to review each saved calibration, its evidence, and implementation commitments.</p></section>`;
     }
     if (selected.type === "leadership" && analytics?.ready) {
       return `<section class="analytics-panel" aria-labelledby="resultsTitle"><p class="eyebrow">Your team’s shared perspective</p><h3 id="resultsTitle">Earlier-version ratings.</h3><p>Based on ${analytics.count} saved reflections. Ratings range from 1 to 5; a wider range means your team has more perspectives to explore.</p>${analytics.dimensions.map((item) => {
@@ -508,7 +516,8 @@
     const count = selected.responseCount || 0;
     const threshold = analytics?.threshold || selected.expectedParticipants || 15;
     const leadership = selected.type === "leadership";
-    return `<section class="hold-panel"><span class="tool-icon">${icon("chart")}</span><p class="eyebrow">${leadership ? "Every perspective adds to the picture" : "A growing picture of learning"}</p><h3>${leadership ? "Let’s hear from the whole team." : "Your students’ progress starts here."}</h3><p>${leadership ? `${count} of ${threshold} expected reflections received. Version 2 calibration results appear here once the expected number of complete version 2 submissions is reached.` : `${count} benchmark ${count === 1 ? "response has" : "responses have"} been received. Submission tracking is available now. Scores and learning trends will appear after the scoring connection is verified.`}</p>${leadership ? `<div class="readiness-progress"><div class="progress-track" role="progressbar" aria-label="Reflections received" aria-valuenow="${Math.min(count, threshold)}" aria-valuemin="0" aria-valuemax="${threshold}"><div class="progress-fill" style="width:${Math.min(100, count / threshold * 100)}%"></div></div><span>${count} / ${threshold} reflections</span></div>` : ""}</section>`;
+    const benchmarkPending = `${count} benchmark ${count === 1 ? "response has" : "responses have"} been received. ${liveBenchmark ? "Waiting for graded submissions. Verified scores will appear as completed benchmarks are graded." : "Submission tracking is available now. Scores and learning trends will appear after the scoring connection is verified."}`;
+    return `<section class="hold-panel"><span class="tool-icon">${icon("chart")}</span><p class="eyebrow">${leadership ? "Every perspective adds to the picture" : "A growing picture of learning"}</p><h3>${leadership ? "Let’s hear from the whole team." : "Your students’ progress starts here."}</h3>${benchmarkSource}<p>${leadership ? `${count} of ${threshold} expected reflections received. Version 2 calibration results appear here once the expected number of complete version 2 submissions is reached.` : benchmarkPending}</p>${leadership ? `<div class="readiness-progress"><div class="progress-track" role="progressbar" aria-label="Reflections received" aria-valuenow="${Math.min(count, threshold)}" aria-valuemin="0" aria-valuemax="${threshold}"><div class="progress-fill" style="width:${Math.min(100, count / threshold * 100)}%"></div></div><span>${count} / ${threshold} reflections</span></div>` : ""}</section>`;
   }
 
   function renderDashboard() {
@@ -517,6 +526,77 @@
     setView(`${adminHeading()}<section id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab"><div class="admin-toolbar"><div class="field session-picker"><label for="sessionPicker">Viewing session</label><select id="sessionPicker">${adminSessions.map((item) => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? "selected" : ""}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><span class="connection-state" id="refreshState">${storageMode === "database" ? "Saved responses · refreshes every 10 seconds" : "Preview · refreshes every 10 seconds"}</span></div>${selected ? `<div class="stat-row"><div class="stat-card"><span>${mode === "preview" ? "Practice responses" : "Responses received"}</span><strong id="responseCount">${selected.responseCount ?? "—"}</strong><small>${selected.expectedParticipants ? `of ${selected.expectedParticipants} expected` : "this session"}</small></div><div class="stat-card"><span>Session status</span><strong style="font-size:24px">${selected.status === "open" ? "Open" : selected.status === "closed" ? "Closed" : "Coming soon"}</strong><small>${selected.type === "leadership" ? "Team reflection" : "Student benchmark"}</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.type === "leadership" ? "8" : "7"}</strong><small>${selected.type === "leadership" ? "sections" : "questions"}</small></div></div><div id="analyticsContent">${analyticsPanel(selected)}</div>` : '<div class="empty-state">Create a session to see it here.</div>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Facilitator view", "facilitator");
     bindAdmin();
     document.querySelector("#sessionPicker").addEventListener("change", (event) => { selectedSlug = event.currentTarget.value; renderDashboard(); });
+    refreshAggregateCharts(selected, true);
+  }
+  // The chart provider owns only its root. It never replaces the answer body,
+  // selectors, or workspace tabs while a facilitator is reading a calibration.
+  function renderFacilitatorCharts(root, selected, reflection = null, label = null) {
+    if (!root || selected?.type !== "leadership" || typeof window.FacilitatorCharts?.render !== "function") return false;
+    return window.FacilitatorCharts.render(root, { mode: reflection ? "individual" : "aggregate", session: selected, reflection, label }) !== false;
+  }
+  function refreshAggregateCharts(selected, force = false) {
+    const root = document.querySelector("#analyticsContent");
+    if (!root || !selected) return;
+    const next = JSON.stringify(selected);
+    if (!force && next === aggregateSignature) return;
+    aggregateSignature = next;
+    if (!renderFacilitatorCharts(root, selected)) root.innerHTML = analyticsPanel(selected);
+  }
+  function reflectionKey(reflection, index) { return reflection.responseId || `calibration-${index + 1}`; }
+  function responseSelection(selected) {
+    const reflections = selected?.analytics?.reflections || [];
+    let index = reflections.findIndex((reflection, i) => reflectionKey(reflection, i) === responseSelections.get(selected.slug));
+    if (index < 0 && reflections.length) index = 0;
+    const reflection = reflections[index] || null;
+    if (reflection) responseSelections.set(selected.slug, reflectionKey(reflection, index));
+    return { reflections, reflection, index, label: reflection ? `Calibration ${index + 1}` : null };
+  }
+  function refreshIndividualContent(selected, force = false) {
+    if (!selected) return;
+    const { reflections, reflection, index, label } = responseSelection(selected);
+    const picker = document.querySelector("#calibrationPicker");
+    const options = reflections.map((entry, i) => `<option value="${esc(reflectionKey(entry, i))}">Calibration ${i + 1}</option>`).join("");
+    if (picker && (force || options !== individualSignatures.options)) {
+      picker.innerHTML = options || '<option value="">No calibrations available</option>';
+      picker.disabled = !reflections.length;
+      individualSignatures.options = options;
+    }
+    if (picker && reflection) picker.value = reflectionKey(reflection, index);
+    const title = document.querySelector("#individualResponseTitle");
+    if (title) title.textContent = label || "Individual calibrations";
+    const details = document.querySelector("#individualResponseDetails");
+    if (details) {
+      const date = reflection?.submittedAt ? new Date(reflection.submittedAt) : null;
+      const submitted = date && Number.isFinite(date.getTime()) ? ` · Submitted ${date.toLocaleString()}` : "";
+      details.textContent = reflection ? `Anonymous workshop entry${submitted}. Each section remains open while you review it.` : `${selected.responseCount || 0} responses received. Saved version 2 calibrations appear here as workshop entries arrive.`;
+    }
+    const answerSignature = JSON.stringify([selected.slug, reflection?.responseId, reflection?.format, reflection?.answers]);
+    const answerRoot = document.querySelector("#individualAnswerContent");
+    if (answerRoot && (force || answerSignature !== individualSignatures.answers)) {
+      answerRoot.innerHTML = reflection ? calibrationReview(reflection.answers, reflection.format || "full-guide-v2", true) : '<p class="empty-state">No complete calibrations are ready to review for this session yet.</p>';
+      individualSignatures.answers = answerSignature;
+    }
+    const chartRoot = document.querySelector("#individualCharts");
+    const chartSignature = JSON.stringify([selected, reflection?.responseId, label]);
+    if (chartRoot && (force || chartSignature !== individualSignatures.charts)) {
+      if (reflection) renderFacilitatorCharts(chartRoot, selected, reflection, label);
+      else chartRoot.innerHTML = "";
+      individualSignatures.charts = chartSignature;
+    }
+  }
+  function renderIndividualResponses() {
+    const sessions = adminSessions.filter(item => item.type === "leadership");
+    const selected = sessions.find(item => item.slug === selectedSlug) || sessions[0];
+    selectedSlug = selected?.slug || "";
+    individualSignatures = { answers: "", charts: "", options: "" };
+    setView(`${adminHeading()}<section id="responsesPanel" role="tabpanel" aria-labelledby="responsesTab"><div class="admin-toolbar individual-response-toolbar"><div class="field session-picker"><label for="responseSessionPicker">Leadership session</label><select id="responseSessionPicker">${sessions.map(item => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? 'selected' : ''}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><div class="field session-picker"><label for="calibrationPicker">Viewing calibration</label><select id="calibrationPicker"></select></div><span class="connection-state" id="refreshState">Saved responses · refreshes every 10 seconds</span></div>${selected ? '<div class="individual-response-heading"><h2 id="individualResponseTitle">Individual calibrations</h2><p id="individualResponseDetails"></p></div><div id="individualCharts" class="individual-charts" aria-label="Selected calibration charts"></div><div id="individualAnswerContent" class="individual-answer-content"></div>' : '<p class="empty-state">Create a leadership session to review individual calibrations.</p>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Individual responses", "facilitator");
+    bindAdmin();
+    document.querySelector("#responseSessionPicker").addEventListener("change", event => { selectedSlug = event.currentTarget.value; renderIndividualResponses(); });
+    document.querySelector("#calibrationPicker").addEventListener("change", event => {
+      responseSelections.set(selectedSlug, event.currentTarget.value);
+      refreshIndividualContent(adminSessions.find(item => item.slug === selectedSlug));
+    });
+    refreshIndividualContent(selected, true);
   }
   function startAdminRefresh() {
     clearInterval(adminTimer);
@@ -530,8 +610,9 @@
           const count = adminSessions.find((item) => item.slug === element.dataset.sessionCount)?.responseCount;
           element.textContent = count === null || count === undefined ? "Response count pending" : `${count} ${mode === "preview" ? "practice " : ""}${count === 1 ? "response" : "responses"}`;
         });
-        const analytics = document.querySelector("#analyticsContent");
-        if (analytics) { const selected = adminSessions.find((item) => item.slug === selectedSlug); if (selected) analytics.innerHTML = analyticsPanel(selected); }
+        const selected = adminSessions.find((item) => item.slug === selectedSlug);
+        if (adminTab === "dashboard") refreshAggregateCharts(selected);
+        if (adminTab === "responses") refreshIndividualContent(selected);
         const counter = document.querySelector("#responseCount");
         if (counter) counter.textContent = adminSessions.find((item) => item.slug === selectedSlug)?.responseCount ?? "—";
         const state = document.querySelector("#refreshState");

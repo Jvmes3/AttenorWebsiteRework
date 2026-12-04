@@ -108,8 +108,35 @@ function publicSession(session) {
   return result;
 }
 
+function benchmarkGrade(row) {
+  const numeric = value => typeof value === "number" ? value : typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : NaN;
+  const score = numeric(row.score), total = numeric(row.total_questions);
+  if (!Number.isInteger(score) || !Number.isInteger(total) || total < 1 || score < 0 || score > total || !row.submitted_at || !Number.isFinite(Date.parse(row.submitted_at))) return null;
+  const computed = Number((score / total * 100).toFixed(2));
+  if (row.percent_correct === null || row.percent_correct === undefined) return computed;
+  const percent = numeric(row.percent_correct);
+  return Number.isFinite(percent) && percent >= 0 && percent <= 100 && Math.abs(percent - computed) <= 0.011 ? percent : null;
+}
+async function productionBenchmarkSession(result, session) {
+  const year = process.env.WAYMAN_SCHOOL_YEAR || "2026-2027";
+  let submissions;
+  try { submissions = await require("./wayman-supabase").submissions(session.benchmark, year); }
+  catch { throw new AssessmentError(503, "Benchmark results could not be confirmed from Ethan’s database. Please check the server connection."); }
+  const scores = submissions.map(benchmarkGrade).filter(score => score !== null);
+  result.responseCount = submissions.length;
+  result.analytics = { ready: scores.length > 0, count: scores.length, threshold: 1, dimensions: [], kind: "benchmark", source: "ethan-production", sourceLabel: "Ethan production", schoolYear: year, gradedCount: scores.length, ungradedCount: submissions.length - scores.length };
+  if (scores.length) {
+    result.analytics.average = Number((scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(2));
+    result.analytics.min = Math.min(...scores);
+    result.analytics.max = Math.max(...scores);
+  }
+  return result;
+}
+
 async function adminSession(session) {
   const result = publicSession(session);
+  const waymanBenchmark = session.type === "benchmark" && Number.isInteger(session.benchmark) && session.slug === `benchmark-${session.benchmark}` && /^Wayman Academy of (?:the )?Arts$/i.test(session.organization);
+  if (process.env.VERCEL_ENV === "production" && waymanBenchmark) return productionBenchmarkSession(result, session);
   if (!store.available() && session.type !== "leadership") {
     result.responseCount = [...previewSubmissions.values()].filter((entry) => entry.sessionId === session.id).length;
     result.analytics = { ready: false, count: result.responseCount, threshold: session.expectedParticipants || 15, dimensions: [], kind: session.type };
@@ -137,6 +164,9 @@ async function adminSession(session) {
       result.analytics.version = 2;
       result.analytics.format = trackers.length ? coherence.format : "full-guide-v2";
       result.analytics.count = cohort.length;
+      // Administrators can review a saved calibration without waiting for the
+      // aggregate threshold; client leadership accounts never receive analytics.
+      result.analytics.reflections = cohort.map(entry => ({ responseId: entry.id, submittedAt: entry.submittedAt, answers: entry.payload.answers, ...(entry.payload.format ? { format: entry.payload.format } : {}) }));
       if (cohort.length < threshold) return result;
       result.analytics.ready = true;
       const tally = (id, options) => Object.fromEntries(options.map(option => [option, cohort.filter(entry => entry.payload.answers[id] === option).length]));
@@ -151,7 +181,6 @@ async function adminSession(session) {
       });
       result.analytics.conditions = coherence.conditions.map((name, i) => ({ name, counts: tally(`condition${i}`, ["Clear", "Needs Work"]) }));
       result.analytics.summary = coherence.summaryDimensions.map((name, i) => ({ name, counts: tally(`summary${i}`, coherence.summary) }));
-      result.analytics.reflections = cohort.map(entry => ({ answers: entry.payload.answers, ...(entry.payload.format ? { format: entry.payload.format } : {}) }));
       return result;
     }
     if (responses.length < threshold || !store.available()) return result;

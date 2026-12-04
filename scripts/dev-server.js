@@ -1,4 +1,5 @@
 const http = require("node:http");
+const net = require("node:net");
 const { readFile } = require("node:fs/promises");
 const { extname, join, normalize } = require("node:path");
 const { randomBytes } = require("node:crypto");
@@ -6,6 +7,9 @@ const { getSupabaseConfig } = require("../api/_lib/supabase");
 
 const root = join(__dirname, "..");
 const port = Number(process.env.PORT || 8000);
+const chartPortValue = process.env.STREAMLIT_PORT || "8513";
+const chartPort = Number(chartPortValue);
+if (!/^\d+$/.test(chartPortValue) || !Number.isInteger(chartPort) || chartPort < 1 || chartPort > 65535) throw new Error("STREAMLIT_PORT must be an integer from 1 to 65535.");
 
 process.env.VERCEL_ENV ||= "preview";
 process.env.SESSION_SECRET ||= randomBytes(48).toString("base64url");
@@ -65,6 +69,29 @@ function publicFile(pathname) {
   return isRootAsset || isPublicDirectory ? cleaned : null;
 }
 
+function chartPath(url) { return url.pathname.startsWith("/facilitator-charts/"); }
+function chartUnavailable() { return `Interactive charts are temporarily unavailable. Start the local Streamlit chart service on port ${chartPort}, then refresh this page.`; }
+function proxyCharts(request, response, url) {
+  // This local-only destination is fixed. The Python application continues to
+  // verify the forwarded portal cookie for every private chart route.
+  const upstream = http.request({ hostname: "127.0.0.1", port: chartPort, path: url.pathname + url.search, method: request.method, headers: request.headers }, remote => {
+    response.writeHead(remote.statusCode, remote.headers);
+    remote.pipe(response);
+  });
+  upstream.on("error", () => {
+    if (response.headersSent) { response.destroy(); return; }
+    response.writeHead(503, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+    response.end(chartUnavailable());
+  });
+  upstream.setTimeout(30000, () => { if (!response.headersSent) upstream.destroy(); });
+  request.on("aborted", () => upstream.destroy());
+  response.on("close", () => { if (!response.writableEnded) upstream.destroy(); });
+  request.pipe(upstream);
+}
+function rejectUpgrade(socket, status, message) {
+  socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: ${Buffer.byteLength(message)}\r\n\r\n${message}`);
+}
+
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host || `localhost:${port}`}`);
   const schoolHost = require("../api/_lib/wayman").isWaymanHost(request);
@@ -72,6 +99,11 @@ const server = http.createServer(async (request, response) => {
   if (schoolRedirect || url.pathname === "/profile") {
     response.writeHead(302, { Location: schoolHost ? "/" : "/wayman", "Cache-Control": "no-store" });
     response.end(); return;
+  }
+  if (chartPath(url)) {
+    if (schoolHost) { response.writeHead(404); response.end("Not found"); return; }
+    proxyCharts(request, response, url);
+    return;
   }
   const apiHandler = apiRoutes[url.pathname];
 
@@ -105,6 +137,27 @@ const server = http.createServer(async (request, response) => {
   }
 });
 
+server.on("upgrade", (request, socket, head) => {
+  let url;
+  try { url = new URL(request.url, `http://${request.headers.host || `localhost:${port}`}`); }
+  catch { rejectUpgrade(socket, "400 Bad Request", "Invalid chart request."); return; }
+  if (!chartPath(url) || require("../api/_lib/wayman").isWaymanHost(request)) { rejectUpgrade(socket, "404 Not Found", "Not found"); return; }
+  if (request.method !== "GET" || request.headers.upgrade?.toLowerCase() !== "websocket") { rejectUpgrade(socket, "400 Bad Request", "A WebSocket upgrade is required."); return; }
+  const upstream = net.createConnection({ host: "127.0.0.1", port: chartPort });
+  let connected = false;
+  upstream.on("connect", () => {
+    connected = true;
+    // Forward the original handshake only to the fixed local chart service.
+    const headers = request.rawHeaders.reduce((lines, value, index, all) => index % 2 ? lines : `${lines}${value}: ${all[index + 1]}\r\n`, "");
+    upstream.write(`GET ${url.pathname + url.search} HTTP/${request.httpVersion}\r\n${headers}\r\n`);
+    if (head.length) upstream.write(head);
+    socket.pipe(upstream).pipe(socket);
+  });
+  upstream.on("error", () => { if (!connected && !socket.destroyed) rejectUpgrade(socket, "503 Service Unavailable", chartUnavailable()); else socket.destroy(); });
+  socket.on("error", () => upstream.destroy());
+  socket.on("close", () => upstream.destroy());
+});
+
 server.listen(port, "127.0.0.1", () => {
   console.log(`Attenor local preview: http://localhost:${port}`);
   if (process.env.ATTENOR_ACCOUNTS_JSON) {
@@ -120,5 +173,6 @@ server.listen(port, "127.0.0.1", () => {
   const supabase = getSupabaseConfig();
   console.log(`Lead storage: ${supabase.ok ? "configured" : supabase.error}`);
   console.log(`Assessment Studio: http://localhost:${port}/assessments (${process.env.ATTENOR_ASSESSMENT_PREVIEW === "1" && process.env.VERCEL_ENV !== "production" ? "test portal; configured Supabase records persist" : "configured sessions only"})`);
+  console.log(`Streamlit charts: /facilitator-charts/ proxies to 127.0.0.1:${chartPort}`);
   console.log("Press Ctrl+C to stop the server.");
 });
