@@ -161,6 +161,19 @@ class DataTests(unittest.TestCase):
 
 
 class ChartTests(unittest.TestCase):
+    def test_compact_layout_keeps_the_same_selected_chart_data(self):
+        records = [row(1), row(2)]
+        selected = records[1]
+        for render in (alignment, mirror, conditions):
+            _, desktop = render(records, selected)
+            figure, compact = render(records, selected, compact=True)
+            self.assertEqual(compact, desktop)
+            self.assertTrue(figure.to_json())
+        _, desktop = summary(records, 0, selected)
+        figure, compact = summary(records, 0, selected, compact=True)
+        self.assertEqual(compact, desktop)
+        self.assertTrue(figure.to_json())
+
     def test_each_chart_highlights_the_selected_calibration(self):
         records = [row(1), row(2)]
         records[1]["payload"]["answers"]["alignment"] = "5"
@@ -169,7 +182,9 @@ class ChartTests(unittest.TestCase):
         records[1]["payload"]["answers"]["summary0"] = "Mixed"
         selected = records[1]
         fig, table = alignment(records, selected)
-        self.assertEqual(list(fig.data[0].y), [1, 0, 0, 0, 1])
+        self.assertEqual(list(fig.data[0].x), [1, 0, 0, 0, 1])
+        self.assertIn("Not aligned", fig.data[0].y[0])
+        self.assertIn("Highly aligned", fig.data[0].y[-1])
         self.assertTrue(table[-1]["Selected"])
         mirror_fig, mirror_table = mirror(records, selected)
         self.assertEqual(mirror_fig.data[1].x[0], 5)

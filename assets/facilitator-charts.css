@@ -1,3 +1,3 @@
 .streamlit-chart-panel { width: 100%; min-width: 0; border: 1px solid var(--line, #dce3df); border-radius: 18px; overflow: hidden; background: #fff; }
-.streamlit-chart-frame { display: block; width: 100%; height: 1280px; border: 0; background: #fff; }
-@media (max-width: 760px) { .streamlit-chart-frame { height: 2100px; } }
+.streamlit-chart-frame { display: block; width: 100%; height: 2800px; border: 0; background: #fff; }
+@media (max-width: 760px) { .streamlit-chart-frame { height: 3100px; } }

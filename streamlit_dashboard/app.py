@@ -9,10 +9,11 @@ from streamlit_dashboard.data import DataError, SCHEMA, choose_view, load_dashbo
 st.set_page_config(page_title="Facilitator charts", layout="wide", initial_sidebar_state="collapsed")
 st.html("""<style>
   .stApp { background: #fafbf8; color: #233c32; }
-  .stMainBlockContainer { padding: 1rem 1.35rem 1.5rem; max-width: 1500px; }
+  .stMainBlockContainer { padding: 1.5rem 1.6rem 2rem; max-width: 1500px; }
   [data-testid="stHeader"], [data-testid="stToolbar"] { display: none; }
-  h2, h3 { font-size: 1.3rem !important; color: #315b4a; }
-  [data-testid="stCaptionContainer"] { color: #52665b; font-size: .95rem; }
+  h2, h3 { font-size: 1.5rem !important; color: #315b4a; }
+  [data-testid="stCaptionContainer"] { color: #52665b; font-size: 1rem; line-height: 1.6; }
+  [data-testid="stVerticalBlockBorderWrapper"] { margin-bottom: 1.25rem; }
 </style>""")
 
 
@@ -34,6 +35,7 @@ def main():
     require_admin(st.context.headers.get("cookie", ""))
     data = load_dashboard(query("session"))
     view = choose_view(data, query("mode", "aggregate"), query("response") or None)
+    compact = query("compact", "0") == "1"
     selected = view["selected"]
     rows = view["cohort"]
     if not rows:
@@ -56,36 +58,34 @@ def main():
     if st.button("Refresh chart data", key="refresh_charts"):
         st.rerun()
 
-    left, right = st.columns(2, gap="large")
-    with left:
+    with st.container(border=True):
         st.subheader("Strategic alignment")
         if rows[0]["payload"].get("format"):
             st.caption("1 · Not aligned through 5 · Highly aligned")
-        fig, table = alignment(rows, selected)
+        fig, table = alignment(rows, selected, compact=compact)
         if selected:
             value = selected["payload"]["answers"]["alignment"]
             label = f"{value} · {SCHEMA['alignmentLabels'][int(value) - 1]}" if selected["payload"].get("format") else value
             st.caption(f"Selected answer: {label}")
         plot(fig, table, "alignment_chart", "Number of calibrations for each strategic alignment answer; the selected calibration is highlighted.")
-    with right:
+    with st.container(border=True):
         st.subheader("Leadership mirror")
         st.caption("Ratings use the 1–5 self-reflection scale.")
-        fig, table = mirror(rows, selected)
+        fig, table = mirror(rows, selected, compact=compact)
         plot(fig, table, "mirror_chart", "Five leadership mirror ratings, showing team averages and the selected calibration when present.")
 
-    left, right = st.columns(2, gap="large")
-    with left:
+    with st.container(border=True):
         st.subheader("Enabling conditions")
         st.caption("Clear and Needs Work counts for each condition.")
-        fig, table = conditions(rows, selected)
+        fig, table = conditions(rows, selected, compact=compact)
         plot(fig, table, "conditions_chart", "Clear and Needs Work response counts across eight enabling conditions; selected answers retain their color.")
-    with right:
+    with st.container(border=True):
         st.subheader("Team coherence summary")
         dimension_label = st.selectbox("Summary dimension", SCHEMA["summaryDimensions"], key="summary_dimension")
         dimension = SCHEMA["summaryDimensions"].index(dimension_label)
         if selected:
             st.caption(f"Selected answer: {selected['payload']['answers'][f'summary{dimension}']}")
-        fig, table = summary(rows, dimension, selected)
+        fig, table = summary(rows, dimension, selected, compact=compact)
         plot(fig, table, "summary_chart", f"Aligned, Mixed and Needs Attention shares for {dimension_label}.", selection=False)
 
 

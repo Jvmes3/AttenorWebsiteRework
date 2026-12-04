@@ -7,6 +7,7 @@
       if (mode === 'aggregate' && !session.analytics.ready) return false;
       if (mode === 'individual' && !reflection?.responseId) return false;
       const parameters = new URLSearchParams({ session: session.slug, mode });
+      if (window.matchMedia?.('(max-width: 760px)')?.matches) parameters.set('compact', '1');
       if (mode === 'individual') parameters.set('response', reflection.responseId);
       const source = `/facilitator-charts/?${parameters}`;
       if (mounted.get(root) === source && root.querySelector('iframe')) return true;
