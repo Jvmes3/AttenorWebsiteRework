@@ -69,7 +69,7 @@
     },
     "api/facilitator_charts.py": {
       "includeFiles": "{streamlit_dashboard/**,streamlit_dashboard/.streamlit/config.toml}",
-      "excludeFiles": "{node_modules/**,.vercel/**,.git/**,assets/**,resources/**,api/_assets/**,api/_lib/**,tests/**,**/__pycache__/**,streamlit_dashboard/test_*.py,*.pdf,*.docx}",
+      "excludeFiles": "{node_modules/**,.vercel/**,.venv/**,**/.venv/**,.python_packages/**,__pypackages__/**,.git/**,assets/**,resources/**,api/_assets/**,api/_lib/**,tests/**,**/__pycache__/**,streamlit_dashboard/test_*.py,*.pdf,*.docx}",
       "maxDuration": 300
     }
   },
@@ -348,5 +348,6 @@
       "destination": "/wayman",
       "permanent": false
     }
-  ]
+  ],
+  "installCommand": "npm ci"
 }
