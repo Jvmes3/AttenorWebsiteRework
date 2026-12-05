@@ -19,6 +19,7 @@ security invoker
 set search_path = ''
 as $function$
 declare
+  v_benchmark integer;
   v_student_code text := pg_catalog.btrim(p_student_code);
   v_teacher_name text := pg_catalog.btrim(p_teacher_name);
   v_item jsonb;
@@ -51,8 +52,12 @@ begin
     pg_catalog.substr(p_school_year, 1, 4)::integer + 1 then
     raise exception using errcode = '22023', message = 'School-year dates must be consecutive.';
   end if;
+  v_benchmark := case p_assessment_id when 1 then 1 when 3 then 2 else null end;
+  if v_benchmark is null then
+    raise exception using errcode = '22023', message = 'The selected benchmark is unavailable.';
+  end if;
   if p_session_id is distinct from
-    ('wayman-' || p_school_year || '-benchmark-' || p_assessment_id::text) then
+    ('wayman-' || p_school_year || '-benchmark-' || v_benchmark::text) then
     raise exception using errcode = '22023', message = 'The benchmark session does not match this attempt.';
   end if;
   if v_student_code is null or v_student_code !~ '^[0-9]{1,40}$' then
@@ -155,16 +160,29 @@ begin
   end if;
 
   -- One locked question snapshot supplies both membership and grading for this save.
+  if p_assessment_id = 1 then
   select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
       'id', q.id, 'correct_answer', q.correct_answer::text) order by q.id), '[]'::jsonb)
     into v_questions
     from (
       select wq.id, wq.correct_answer
-      from public.wayman_questions as wq
+      from public.wayman_bench_1 as wq
       where wq.assessment_id = p_assessment_id
       order by wq.id
       for share
     ) as q;
+  else
+  select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+      'id', q.id, 'correct_answer', q.correct_answer::text) order by q.id), '[]'::jsonb)
+    into v_questions
+    from (
+      select wq.id, wq.correct_answer
+      from public.wayman_bench_2 as wq
+      where wq.assessment_id = p_assessment_id
+      order by wq.id
+      for share
+    ) as q;
+  end if;
   v_question_count := pg_catalog.jsonb_array_length(v_questions);
   if v_question_count < 1 or v_question_count > 100 then
     raise exception using errcode = '22023', message = 'The benchmark question bank is unavailable.';
@@ -244,7 +262,10 @@ from pg_catalog.pg_proc as p
 where p.oid = 'public.submit_wayman_assessment(uuid,text,bigint,text,text,text,jsonb)'::regprocedure;
 
 select assessment_id, pg_catalog.count(*) as question_count
-from public.wayman_questions where assessment_id = 1 group by assessment_id;
+from public.wayman_bench_1 where assessment_id = 1 group by assessment_id
+union all
+select assessment_id, pg_catalog.count(*)
+from public.wayman_bench_2 where assessment_id = 3 group by assessment_id;
 
 -- Recommended separately, after checking existing duplicates:
 -- a unique index on wayman_responses(submission_id, question_id)

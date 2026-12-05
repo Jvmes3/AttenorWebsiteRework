@@ -123,20 +123,32 @@ receives explicit key sets; it cannot inherit the website’s secret key for Eth
 The existing `WAYMAN_SUPABASE_KEY` adapter remains for compatibility when the new settings
 are absent. The new adapter rejects masked keys and requires a full server secret for live saves.
 
-The question adapter reads `wayman_questions` filtered by `assessment_id`, ordered by
-`question_number`. It returns only question text, choices, numbering, and standards, never
-answer keys or other students’ responses. Availability is derived from actual question rows for
-assessments 1–22. In test mode only, Benchmark 1 can use the supplied seven-question snapshot
+The question adapter uses the explicit mapping in `api/_lib/wayman-banks.js`: Benchmark 1
+reads `wayman_bench_1` / assessment ID 1; Benchmark 2 reads `wayman_bench_2` / assessment ID 3.
+Public benchmark numbers are independent of database-generated assessment IDs. Keep that mapping,
+the grading function, and the question index consistent when adding or renaming a bank.
+Questions are ordered by `question_number`. Only question text, choices, numbering, and standards
+are returned, never answer keys or other students’ responses. Availability comes from actual
+rows in the mapped banks; the directory retains 22 public benchmark paths.
+In test mode only, Benchmark 1 can use the supplied seven-question snapshot
 in `api/_assets/benchmark-1.json` when the external connection is not configured.
 
-The publishable key supplied on December 2 returned HTTP 401 during a read-only API schema
-check. The supplied secret was masked. The live tables, RLS policies, grading function, and
-save contract have therefore not been verified. Do not enable live saves until full valid
-server configuration and the approved RPC are available. No database schema was changed.
+The December 5 split-bank repair was verified under `service_role` in a rollback-only transaction:
+both seven-question banks saved full and zero grades, identical retries returned the original
+receipt, changed retries failed, and foreign/deleted question references were rejected. Existing
+two submissions and fourteen answers were preserved. No verification attempts were retained.
+The backend uses Ethan's existing secret for private-bank reads with a fixed safe projection;
+Benchmark 2 needs no anonymous table grants.
+
+`supabase/wayman-split-banks.sql` maintains a private `(assessment_id, question_id)` index and
+replaces the old bank-1-only answer foreign key. Source-table triggers keep references consistent.
+`supabase/wayman-split-grading-repair.sql` repairs the deployed grading function while retaining
+its other validations. For fresh setup, apply the split-bank schema before `wayman-tracking.sql`.
+`supabase/wayman-split-banks-verify.sql` repeats the rollback-only database checks.
 
 Set `WAYMAN_SCHOOL_YEAR=2026-2027` consistently for the entire school year. Change it only when
 opening the next school year. The separate `SUPABASE_URL` and `SUPABASE_SECRET_KEY` settings are
-for Attenor’s existing test/facilitator storage and must not be confused with Ronetta’s project.
+for Attenor’s existing test/facilitator storage and must not be confused with Ethan’s project.
 Use the Supabase project API origin (`https://PROJECT_REF.supabase.co`) for `SUPABASE_URL`,
 not a dashboard or table-editor URL. Scope test settings to Preview and `test-production`.
 After a Preview setting changes, publish a new test-branch deployment before checking saves.

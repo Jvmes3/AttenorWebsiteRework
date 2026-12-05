@@ -304,7 +304,10 @@ async function questionsFor(session) {
   if (session.type !== "benchmark") throw new AssessmentError(400, "This session uses the Leadership Coherence Check.");
   if (session.status === "unavailable") throw new AssessmentError(503, "This benchmark is coming soon. Your teacher will let you know when it is ready.");
   const fields = "id,question_number,question_text,choice_a,choice_b,choice_c,choice_d,standard_code,standard_domain";
-  const data = !waymanConfig() && snapshotAvailable(session)
+  const connectedBank = require("./wayman-supabase");
+  const data = connectedBank.configured()
+    ? await connectedBank.questions(session.benchmark)
+    : !waymanConfig() && snapshotAvailable(session)
     ? require("../_assets/benchmark-1.json")
     : await waymanRequest(`/rest/v1/wayman_questions?assessment_id=eq.${session.benchmark}&select=${fields}&order=question_number.asc`);
   if (!Array.isArray(data) || !data.length || data.length > 100) throw new AssessmentError(503, "The questions are not ready yet. Please check with your teacher.");

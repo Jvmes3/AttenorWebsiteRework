@@ -151,7 +151,8 @@ async function submit(request, response, body) {
   } else {
     const rpc = process.env.WAYMAN_SUBMIT_RPC;
     if (process.env.WAYMAN_SUBMISSIONS_ENABLED !== "1" || !rpc || !/^[a-z][a-z0-9_]{0,62}$/.test(rpc)) throw new WaymanError(503, "Response saving is being connected. Your answers have not been confirmed saved. Keep this page open and check with your teacher.");
-    const values = { p_submission_id: body.submissionId, p_session_id: `wayman-${attempt.schoolYear}-benchmark-${number}`, p_assessment_id: number, p_school_year: attempt.schoolYear, p_student_code: attempt.studentNumber, p_teacher_name: attempt.teacherName, p_answers: normalized };
+    const assessmentId = waymanServer.configured() ? require('./wayman-banks').source(number).assessmentId : number;
+    const values = { p_submission_id: body.submissionId, p_session_id: `wayman-${attempt.schoolYear}-benchmark-${number}`, p_assessment_id: assessmentId, p_school_year: attempt.schoolYear, p_student_code: attempt.studentNumber, p_teacher_name: attempt.teacherName, p_answers: normalized };
     receipt = waymanServer.configured() ? await waymanServer.submit(rpc, values) : await questionRequest(`/rest/v1/rpc/${rpc}`, { method: "POST", body: JSON.stringify(values) });
   }
   if (!receipt || receipt.id !== body.submissionId || typeof receipt.submittedAt !== "string" || Number.isNaN(Date.parse(receipt.submittedAt))) throw new WaymanError(503, "The save could not be confirmed. Keep this page open and try again, or check with your teacher.");

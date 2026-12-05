@@ -125,3 +125,29 @@ test("question-service errors do not turn pending benchmarks into invented quest
   assert.equal(result.statusCode, 503);
   assert.equal(result.body.benchmarks, undefined);
 });
+
+test('Benchmark 2 saves to Ethan assessment 3 while its signed public attempt remains Benchmark 2', async context => {
+  const server = require('../api/_lib/wayman-supabase');
+  process.env.VERCEL_ENV = 'production';
+  process.env.WAYMAN_SUBMISSIONS_ENABLED = '1';
+  process.env.WAYMAN_SUBMIT_RPC = 'submit_wayman_assessment';
+  context.after(() => {
+    process.env.VERCEL_ENV = 'preview';
+    delete process.env.WAYMAN_SUBMISSIONS_ENABLED;
+    delete process.env.WAYMAN_SUBMIT_RPC;
+  });
+  context.mock.method(server, 'configured', () => true);
+  context.mock.method(server, 'questions', async number => { assert.equal(number, 2); return [q]; });
+  context.mock.method(server, 'submit', async (rpc, values) => {
+    assert.equal(rpc, 'submit_wayman_assessment');
+    assert.equal(values.p_assessment_id, 3);
+    assert.equal(values.p_session_id, 'wayman-2026-2027-benchmark-2');
+    assert.equal(values.p_student_code, '0017');
+    return { id: values.p_submission_id, submittedAt: '2026-12-05T17:00:00Z' };
+  });
+  const attempt = await begin(2);
+  const response = await call({ method: 'POST', cookie: attempt.cookie,
+    body: { action: 'submit', benchmark: 2, submissionId: attempt.submissionId, answers: attempt.answers } });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.body.receipt.id, attempt.submissionId);
+});

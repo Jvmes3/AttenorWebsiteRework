@@ -1,6 +1,7 @@
 // Ethan's project is isolated from the website's lead/portal database.
 // Load the ESM entry point: Vercel's CommonJS loader cannot require jose's ESM.
 let sdkPromise;
+const { BANKS, source } = require('./wayman-banks');
 function serverSdk() { return sdkPromise ||= import('@supabase/server/core'); }
 const QUESTION_FIELDS = 'id,question_number,question_text,choice_a,choice_b,choice_c,choice_d,standard_code,standard_domain';
 const SUBMISSION_FIELDS = 'assessment_id,score,total_questions,percent_correct,submitted_at,school_year';
@@ -27,6 +28,12 @@ function connectionEnv() {
 }
 async function questionClient() {
   const env = connectionEnv();
+  // Private banks need no anonymous grants. Only the fixed safe projection below
+  // reaches the student handler; answer keys are never selected or returned.
+  if (env.secretKeys.default) {
+    const { createAdminClient } = await serverSdk();
+    return createAdminClient({ env });
+  }
   if (!env.publishableKeys.default) throw new WaymanConnectionError('The Wayman publishable key is not configured.');
   const { createContextClient } = await serverSdk();
   return createContextClient({ env });
@@ -39,10 +46,17 @@ async function checked(query) {
   return result.data;
 }
 async function questions(number) {
-  return checked((await questionClient()).from('wayman_questions').select(QUESTION_FIELDS).eq('assessment_id', number).order('question_number', { ascending: true }));
+  const bank = source(number);
+  return checked((await questionClient()).from(bank.table).select(QUESTION_FIELDS).eq('assessment_id', bank.assessmentId).order('question_number', { ascending: true }));
 }
 async function catalog() {
-  return checked((await questionClient()).from('wayman_questions').select('assessment_id').gte('assessment_id', 1).lte('assessment_id', 22).limit(5000));
+  const client = await questionClient();
+  const lists = await Promise.all(BANKS.map(async bank => {
+    const rows = await checked(client.from(bank.table).select('assessment_id').eq('assessment_id', bank.assessmentId).limit(101));
+    if (!Array.isArray(rows) || rows.length > 100 || rows.some(row => Number(row.assessment_id) !== bank.assessmentId)) throw new WaymanConnectionError('The Wayman question bank could not be confirmed.');
+    return rows.map(() => ({ assessment_id: bank.benchmark }));
+  }));
+  return lists.flat();
 }
 async function submissions(number, year) {
   if (!Number.isInteger(number) || number < 1 || number > 22) throw new WaymanConnectionError('Choose a valid Wayman benchmark.');
@@ -53,15 +67,16 @@ async function submissions(number, year) {
   // adult access. Never select student identity, teacher, or answer columns.
   const { createAdminClient } = await serverSdk();
   const client = createAdminClient({ env });
+  const bank = source(number);
   const rows = [];
   for (let offset = 0; offset <= MAX_SUBMISSIONS; offset += SUBMISSION_PAGE_SIZE) {
     const size = offset === MAX_SUBMISSIONS ? 1 : SUBMISSION_PAGE_SIZE;
     const page = await checked(client.from('wayman_submissions').select(SUBMISSION_FIELDS)
-      .eq('assessment_id', number).eq('school_year', year)
+      .eq('assessment_id', bank.assessmentId).eq('school_year', year)
       .order('submitted_at', { ascending: true }).order('id', { ascending: true })
       .range(offset, offset + size - 1));
-    if (!Array.isArray(page) || page.length > size || page.some(row => !row || Number(row.assessment_id) !== number || row.school_year !== year)) throw new WaymanConnectionError('The Wayman results response could not be confirmed.');
-    rows.push(...page.map(row => Object.fromEntries(SUBMISSION_FIELDS.split(',').map(field => [field, row[field]]))));
+    if (!Array.isArray(page) || page.length > size || page.some(row => !row || Number(row.assessment_id) !== bank.assessmentId || row.school_year !== year)) throw new WaymanConnectionError('The Wayman results response could not be confirmed.');
+    rows.push(...page.map(row => ({ ...Object.fromEntries(SUBMISSION_FIELDS.split(',').map(field => [field, row[field]])), assessment_id: number })));
     if (rows.length > MAX_SUBMISSIONS) throw new WaymanConnectionError('This benchmark has more submissions than can be summarized at once. Please contact Attenor.');
     if (page.length < size) return rows;
   }

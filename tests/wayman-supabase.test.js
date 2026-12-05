@@ -88,3 +88,38 @@ test('live results fail closed on missing secret, wrong cohort, or an incomplete
   mocked.mock.mockImplementation(async () => Response.json({ unexpected: 'not a complete result list' }));
   await assert.rejects(server.submissions(1, '2026-2027'), /could not be confirmed/);
 });
+
+test('renamed banks map public Benchmark 2 to assessment 3 without selecting answer keys', async context => {
+  configured(context);
+  process.env.WAYMAN_SUPABASE_SECRET_KEY = 'sb_secret_ethan_only';
+  const requests = [];
+  context.mock.method(global, 'fetch', async (url, options) => {
+    const target = new URL(url);
+    requests.push({ target, headers: new Headers(options.headers) });
+    const id = target.pathname.endsWith('wayman_bench_2') ? 3 : 1;
+    return Response.json([{ id: 81, assessment_id: id }]);
+  });
+  await server.questions(1);
+  await server.questions(2);
+  const catalog = await server.catalog();
+  assert.deepEqual(catalog, [{ assessment_id: 1 }, { assessment_id: 2 }]);
+  assert.equal(requests[0].target.pathname, '/rest/v1/wayman_bench_1');
+  assert.equal(requests[1].target.pathname, '/rest/v1/wayman_bench_2');
+  assert.equal(requests[1].target.searchParams.get('assessment_id'), 'eq.3');
+  for (const request of requests) {
+    assert.equal(request.headers.get('apikey'), 'sb_secret_ethan_only');
+    assert.doesNotMatch(request.target.searchParams.get('select'), /correct_answer|explanation|\*/);
+  }
+});
+
+test('Benchmark 2 dashboard reads assessment 3 grades and preserves the public benchmark number', async context => {
+  configured(context);
+  process.env.WAYMAN_SUPABASE_SECRET_KEY = 'sb_secret_ethan_only';
+  context.mock.method(global, 'fetch', async url => {
+    assert.equal(new URL(url).searchParams.get('assessment_id'), 'eq.3');
+    return Response.json([{ assessment_id: 3, score: 4, total_questions: 7, percent_correct: 57.14, submitted_at: '2026-12-05T17:00:00Z', school_year: '2026-2027' }]);
+  });
+  const rows = await server.submissions(2, '2026-2027');
+  assert.equal(rows[0].assessment_id, 2);
+  assert.equal(rows[0].score, 4);
+});
