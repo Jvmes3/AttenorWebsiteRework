@@ -5,6 +5,12 @@ const BANKS = Object.freeze([
 ]);
 function source(number) {
   if (!Number.isInteger(number) || number < 1 || number > 22) throw new Error('Choose a valid Wayman benchmark.');
-  return BANKS.find(bank => bank.benchmark === number) || { benchmark: number, assessmentId: number, table: 'wayman_questions' };
+  const bank = BANKS.find(bank => bank.benchmark === number);
+  if (!bank) {
+    const error = new Error('This Wayman benchmark has not been connected yet.');
+    error.status = 503;
+    throw error;
+  }
+  return bank;
 }
 module.exports = { BANKS, source };

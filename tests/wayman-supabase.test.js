@@ -20,10 +20,10 @@ test('Ethan SDK queries send only his publishable key and never select answer ke
     requests.push({ url: new URL(url), headers: new Headers(options.headers) });
     return Response.json([{ id: 1, question_text: 'Question' }]);
   });
-  await server.questions(3);
+  await server.questions(1);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].url.origin, 'https://ethan.supabase.co');
-  assert.equal(requests[0].url.searchParams.get('assessment_id'), 'eq.3');
+  assert.equal(requests[0].url.searchParams.get('assessment_id'), 'eq.1');
   assert.equal(requests[0].headers.get('apikey'), 'sb_publishable_ethan_only');
   const authorization = requests[0].headers.get('authorization');
   assert.ok(authorization === null || authorization === 'Bearer sb_publishable_ethan_only');
@@ -122,4 +122,13 @@ test('Benchmark 2 dashboard reads assessment 3 grades and preserves the public b
   const rows = await server.submissions(2, '2026-2027');
   assert.equal(rows[0].assessment_id, 2);
   assert.equal(rows[0].score, 4);
+});
+
+test('unmapped Benchmark 3 cannot accidentally read Benchmark 2 assessment 3', async context => {
+  configured(context);
+  process.env.WAYMAN_SUPABASE_SECRET_KEY = 'sb_secret_ethan_only';
+  const fetch = context.mock.method(global, 'fetch', () => { throw new Error('No request expected'); });
+  await assert.rejects(server.questions(3), /has not been connected/);
+  await assert.rejects(server.submissions(3, '2026-2027'), /has not been connected/);
+  assert.equal(fetch.mock.callCount(), 0);
 });
