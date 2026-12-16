@@ -69,6 +69,34 @@ test('preview retains its four practice responses and never reads live Ethan sub
   assert.deepEqual(samples, before);
 });
 
+test('marked synthetic dashboard examples work without an Ethan credential and keep retakes distinct', async context => {
+  configure(context, 'preview');
+  const examples = require('../api/_lib/benchmark-preview');
+  const bank = examples.bank(1);
+  const payload = correct => ({ practiceSource: examples.source, practiceQuestionSet: examples.dataset, studentNumber: '90001', teacherName: 'Practice Teacher', answers: bank.map(q => ({ question_id: q.id, selected_answer: correct ? q.correct_answer : 'A' })) });
+  const records = [
+    { id: 'old', payload: payload(false), submittedAt: '2026-12-15T12:00:00Z' },
+    { id: 'new', payload: payload(true), submittedAt: '2026-12-16T12:00:00Z' },
+    { id: 'unmarked', payload: { ...payload(true), practiceQuestionSet: 'another-set' }, submittedAt: '2026-12-16T13:00:00Z' },
+  ];
+  context.mock.method(store, 'listResponses', async id => id === session.id ? records : []);
+  const live = context.mock.method(wayman, 'submissions', async () => { throw new Error('No production records'); });
+  const keys = context.mock.method(wayman, 'gradingQuestions', async () => { throw new Error('No production key needed'); });
+  const result = await call(api.admin, { cookie: await administrator() });
+  assert.equal(result.statusCode, 200);
+  const benchmark = result.body.sessions.find(s => s.id === session.id);
+  assert.equal(benchmark.responseCount, 3);
+  assert.equal(benchmark.analytics.example, true);
+  assert.equal(benchmark.analytics.source, 'portal-test');
+  assert.equal(benchmark.analytics.views.latest.questions.length, 7);
+  assert.equal(benchmark.analytics.views.latest.average, 100);
+  assert.equal(benchmark.analytics.views.latest.count, 1);
+  assert.equal(benchmark.analytics.views.all.average, 50);
+  assert.equal(benchmark.analytics.views.all.count, 2);
+  assert.equal(live.mock.callCount(), 0);
+  assert.equal(keys.mock.callCount(), 0);
+});
+
 test('production results never report scores when the Ethan connection is unavailable', async context => {
   configure(context);
   const result = await call(api.admin, { cookie: await administrator() });

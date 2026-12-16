@@ -208,14 +208,17 @@ async function adminSession(session) {
     });
   } else {
     const server = require('./wayman-supabase');
-    if (previewEnabled() && server.configured() && server.connectionEnv().secretKeys.default) {
-      // Only question-bank keys are read from Ethan. Test attempts always come
-      // from the environment=test portal store; live submissions are never read.
+    const examples = previewEnabled() ? require('./benchmark-preview') : null;
+    const exampleResponses = examples?.records(responses) || [];
+    const exampleBank = exampleResponses.length ? examples.bank(session.benchmark) : null;
+    if (previewEnabled() && (exampleBank || server.configured() && server.connectionEnv().secretKeys.default)) {
+      // Authored demo items need no Ethan credential. Connected practice reads
+      // only bank keys; attempts always come from environment=test portal rows.
       let bank;
-      try { bank = await server.gradingQuestions(session.benchmark); }
+      try { bank = exampleBank || await server.gradingQuestions(session.benchmark); }
       catch { throw new AssessmentError(503, 'The test question bank could not be confirmed.'); }
       const detail = { questions: bank, submissions: [], responses: [] };
-      for (const entry of responses) {
+      for (const entry of exampleBank ? exampleResponses : responses) {
         const saved = entry.payload?.answers;
         if (!Array.isArray(saved) || saved.length !== bank.length) continue;
         const answers = new Map(saved.map(answer => [String(answer.question_id ?? answer.questionId), answer.selected_answer ?? answer.answer]));
@@ -228,7 +231,8 @@ async function adminSession(session) {
       }
       const analyze = require('../../assets/benchmark-analytics').analyze;
       result.analytics.views = { latest: analyze(detail), all: analyze(detail, 'all') };
-      result.analytics.source = 'portal-test'; result.analytics.sourceLabel = 'Test practice results'; result.analytics.schoolYear = process.env.WAYMAN_SCHOOL_YEAR || '2026-2027';
+      result.analytics.source = 'portal-test'; result.analytics.sourceLabel = exampleBank ? 'Synthetic dashboard example' : 'Test practice results'; result.analytics.schoolYear = process.env.WAYMAN_SCHOOL_YEAR || '2026-2027';
+      if (exampleBank) result.analytics.example = true;
       result.analytics.ready = detail.submissions.length > 0; result.analytics.count = detail.submissions.length;
       result.analytics.questionCount = bank.length;
       return result;

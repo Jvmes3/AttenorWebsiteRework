@@ -312,8 +312,8 @@ For local development, install `requirements.txt` into `.vercel/streamlit-venv`,
 terminals. The local portal proxies chart HTTP/WebSocket requests to loopback port 8513.
 
 Production benchmark dashboards use Ethan's graded submissions for the configured school year.
-Only aggregate grade fields cross the adapter; student numbers, teachers, answer keys, and
-individual answers are excluded. Test-production continues to use its existing practice records.
+Assigned adult accounts receive scoped student numbers, teachers and item analytics. Student
+question endpoints exclude answer keys. Test-production uses separate practice records.
 
 ### December 2026 sprint: tutoring and progress dashboards
 
@@ -350,8 +350,11 @@ permission. They do not exist in production. Browser-supplied roles never grant 
 Science benchmark results now include latest-attempt/all-attempt controls, question answer counts,
 student-number answer highlighting, standards/domain summaries, and cross-benchmark averages.
 Production reads scoped graded attempts and item responses from Ethan only after adult authorization.
-Preview reads only test portal attempts and uses server-only bank keys to grade those practice records;
-it never reads Ethan's production submissions. The 2026–2027 elementary school thresholds are
+Preview reads only test portal attempts. The synthetic dashboard examples use separately authored
+science items and explicitly marked demo attempts; they require no Ethan production credential.
+The UI labels these example questions and scores. They do not validate Ethan's live question banks
+or grading function. Other practice attempts use server-only bank keys when a separate preview
+connection is configured; Preview never reads Ethan's production submissions. The 2026–2027 elementary school thresholds are
 clearly labeled reference bands, not official student or school grades. No scoring scale is applied
 to the separate i-Ready tutoring levels.
 
