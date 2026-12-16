@@ -4,46 +4,47 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow, noarchive">
+    <meta name="description" content="A shared space for leadership reflection and student benchmarks, from Attenor Collaborative.">
     <title>Client Impact | Attenor Collaborative</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet">
-    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="styles.css">
-    <style>
-      [hidden] { display: none !important; }
-      .account-header .site-nav { display: flex; flex-wrap: wrap; gap: 16px; }
-      .account-header .site-nav a { font-size: .875rem; }
-      .impact-account-picker { margin: 24px 0; display: grid; gap: 10px; max-width: 480px; }
-      .impact-account-picker label { font-size: 1rem; font-weight: 600; }
-      .impact-account-picker select { padding: 12px; font: inherit; border: 1px solid #ccd5d0; border-radius: 6px; background: white; }
-      @media (max-width: 800px) { .account-header { flex-wrap: wrap; } .account-header .site-nav { width: 100%; padding: 8px 0; } }
-    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+    <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/assessments.css">
+    <link rel="stylesheet" href="/assets/portal-progress.css">
+    <link rel="stylesheet" href="/assets/impact-portal.css">
   </head>
-  <body class="account-page">
-    <header class="site-header account-header">
-      <a class="brand" href="/" aria-label="Attenor Collaborative home">
-        <span class="brand-mark">AC</span>
-        <span><strong>Attenor</strong><small>Collaborative</small></span>
+  <body class="portal-impact">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <aside class="sidebar" aria-label="Studio navigation">
+      <a class="studio-brand" href="/assessments" aria-label="Attenor Collaborative assessment studio">
+        <span class="brand-symbol" aria-hidden="true">a<span>c</span></span>
+        <span><strong>Attenor</strong><small>COLLABORATIVE</small></span>
       </a>
-      <nav class="site-nav" aria-label="Account navigation">
-        <a href="/assessments">Private Client Portal</a>
-        <a href="/impact" aria-current="page">Impact</a>
-        <a href="/assessments?view=benchmarks" data-impact-permission="benchmarks" hidden>Benchmark dashboard</a>
-        <a href="/coherence" data-impact-permission="leadership" hidden>Leadership check</a>
-        <a href="/facilitator" data-impact-permission="facilitator" hidden>Facilitator Workspace</a>
+      <span class="sidebar-caption">PRIVATE CLIENT PORTAL</span>
+      <nav class="studio-nav">
+        <a href="/assessments" data-nav="assessments"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Overview</a>
+        <a href="/impact" data-nav="impact" class="active" aria-current="page" data-impact-permission="impact" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8"/></svg>Impact</a>
+        <a href="/coherence" data-nav="leadership" data-impact-permission="leadership" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Leadership check</a>
+        <a href="/assessments?view=benchmarks" data-nav="wayman" data-impact-permission="benchmarks" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z M6 9v7c4 3 8 3 12 0V9 M21 7v9"/></svg>Science Benchmarks</a>
+        <a href="/assessments?view=tutoring" data-nav="tutoring" data-impact-permission="tutoring" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4z M8 3v4 M16 3v4 M8 12h8 M8 16h5"/></svg>Tutoring</a>
+        <span class="nav-divider"></span>
+        <a href="/facilitator" data-nav="facilitator" data-impact-permission="facilitator" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-8 M22 20H2"/></svg>Facilitator workspace</a>
       </nav>
-    </header>
-    <main class="account-main">
-      <div class="impact-heading">
+      <div class="sidebar-note"><span class="small-star" aria-hidden="true">✳</span><p>Better questions.<br>Shared understanding.<br><em>Intentional progress.</em></p></div>
+      <a class="back-to-site" href="/">↗ <span>Back to Attenor</span></a>
+      <p class="sidebar-copyright">© <span data-year>2026</span> Attenor Collaborative</p>
+    </aside>
+    <div class="workspace"><header class="workspace-header"><div class="breadcrumb"><span>Private Client Portal</span><span aria-hidden="true">/</span><strong>Impact</strong></div><div class="header-meta"><span id="impactRole">Private reports</span><button class="text-link" id="logoutButton" type="button">Sign out</button></div></header><main id="main" class="impact-main" tabindex="-1">
+      <div class="impact-heading page-heading"><div>
         <p class="eyebrow">Private Client Portal · Impact</p>
-        <h1>Your impact documents.</h1>
+        <h1>Your story of impact.</h1>
         <p>These materials are specific to your account and are available only while you are signed in.</p>
-      </div>
+      </div></div>
       <div class="impact-toolbar" id="impactToolbar" hidden>
         <p>Signed in as <strong id="accountName"></strong></p>
         <a class="download-link" href="/assessments">Portal overview</a>
-        <button class="button primary" id="logoutButton" type="button">Sign out</button>
+
       </div>
       <div class="impact-account-picker" id="impactAccountPickerWrap" hidden>
         <label for="impactAccountPicker">Client document account</label>
@@ -74,7 +75,7 @@
           ></iframe>
         </div>
       </section>
-    </main>
-    <script src="impact.js"></script>
+    </main><footer class="workspace-footer"><span>Grounded in evidence. Built for what’s next.</span><a href="mailto:info@attenorcollab.com">Need a hand? Get in touch ↗</a></footer></div>
+    <script src="/impact.js"></script>
   </body>
 </html>

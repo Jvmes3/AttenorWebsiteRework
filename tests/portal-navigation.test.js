@@ -54,7 +54,7 @@ test('Wayman overview exposes only assigned services and clients cannot open fac
   const client = { authenticated: true, role: 'client', permissions: { impact: true, benchmarks: true }, profile: { displayName: 'Wayman' } };
   const overview = await studio('/assessments', client);
   assert.match(overview.main.innerHTML, /Impact reports/);
-  assert.match(overview.main.innerHTML, /Benchmark dashboard/);
+  assert.match(overview.main.innerHTML, /Science Benchmarks/);
   assert.doesNotMatch(overview.main.innerHTML, /Leadership Coherence Check|Create a session|Facilitator Workspace/);
   assert.equal(overview.nav.find(item => item.dataset.permission === 'facilitator').hidden, true);
   const denied = await studio('/facilitator', client);

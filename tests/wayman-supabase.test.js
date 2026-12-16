@@ -132,3 +132,36 @@ test('unmapped Benchmark 3 cannot accidentally read Benchmark 2 assessment 3', a
   await assert.rejects(server.submissions(3, '2026-2027'), /has not been connected/);
   assert.equal(fetch.mock.callCount(), 0);
 });
+
+test('adult item analytics scope attempts by school year and answers by permitted attempt IDs', async context => {
+  configured(context);
+  process.env.WAYMAN_SUPABASE_SECRET_KEY = 'sb_secret_ethan_only';
+  const requests = [];
+  context.mock.method(global, 'fetch', async (url, options) => {
+    const target = new URL(url); requests.push(target);
+    assert.equal(new Headers(options.headers).get('apikey'), 'sb_secret_ethan_only');
+    assert.equal(target.searchParams.get('assessment_id'), 'eq.3');
+    if (target.pathname.endsWith('wayman_bench_2')) return Response.json([{ id: 2, question_number: 1, correct_answer: 'B' }]);
+    if (target.pathname.endsWith('wayman_submissions')) {
+      assert.equal(target.searchParams.get('school_year'), 'eq.2026-2027');
+      return Response.json([{ id: '11111111-1111-4111-8111-111111111111', assessment_id: 3, school_year: '2026-2027', student_code: '0017', teacher_name: 'Practice teacher' }]);
+    }
+    assert.equal(target.pathname, '/rest/v1/wayman_responses');
+    assert.equal(target.searchParams.get('submission_id'), 'in.(11111111-1111-4111-8111-111111111111)');
+    return Response.json([{ submission_id: '11111111-1111-4111-8111-111111111111', assessment_id: 3, question_id: 2, selected_answer: 'B', is_correct: true }]);
+  });
+  const result = await server.details(2, '2026-2027');
+  assert.equal(requests.length, 3);
+  assert.equal(result.submissions[0].student_code, '0017');
+  assert.equal(result.responses[0].is_correct, true);
+});
+
+test('practice grading reads only bank questions and never reads production attempts', async context => {
+  configured(context);
+  process.env.WAYMAN_SUPABASE_SECRET_KEY = 'sb_secret_ethan_only';
+  const requests = [];
+  context.mock.method(global, 'fetch', async url => { requests.push(new URL(url)); return Response.json([{ id: 2, correct_answer: 'B' }]); });
+  await server.gradingQuestions(2);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].pathname, '/rest/v1/wayman_bench_2');
+});

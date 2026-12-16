@@ -314,3 +314,52 @@ terminals. The local portal proxies chart HTTP/WebSocket requests to loopback po
 Production benchmark dashboards use Ethan's graded submissions for the configured school year.
 Only aggregate grade fields cross the adapter; student numbers, teachers, answer keys, and
 individual answers are excluded. Test-production continues to use its existing practice records.
+
+### December 2026 sprint: tutoring and progress dashboards
+
+The test-production review uses only synthetic tutoring students and synthetic benchmark attempts.
+No real tutoring roster was imported; production release and roster import await review.
+The existing 15 leadership demo responses and earlier benchmark practice attempts are retained.
+
+`/assessments?view=tutoring` opens a private roster and live summary, backed by
+`portal_tutoring_workspaces` in the existing portal project. Each row is scoped by environment,
+organization and school year. RLS is enabled; public/anonymous/authenticated database grants are
+revoked. The backend checks the signed account before every read and save. Revision-conditional
+updates reject concurrent writes instead of overwriting a colleague's changes. Empty scores and
+unpaired goals remain pending; zero attendance remains a recorded value. Student counts deduplicate
+stable student IDs across Math and Reading enrollments.
+
+The shared Wayman account has read-only tutoring access; Admin has full editing access in the review. For individual staff,
+add `services:["tutoring"]` and a `tutoringRole` to a Wayman portal client configuration:
+
+| Role | Editable fields |
+| --- | --- |
+| `manager` | All tutoring fields |
+| `director` | Tutor and support-coach assignments |
+| `coordinator` | PM1–PM3 stretch goals and actual i-Ready levels (1–5) |
+| `coach` | Attendance, hours and progress notes for both subjects |
+| `ela-coach` | Attendance, hours and progress notes for Reading |
+| `math-coach` | Attendance, hours and progress notes for Math |
+| `viewer` | Read-only roster and summary |
+
+Preview-only role accounts are `WaymanDirector`, `WaymanCoordinator`, `WaymanCoach`,
+`WaymanELACoach`, `WaymanMathCoach`, and `WaymanViewer`, all with `TutorPreview26!`.
+They reach only the synthetic test tutoring workspace and have no Impact, benchmark or facilitator
+permission. They do not exist in production. Browser-supplied roles never grant access.
+
+Science benchmark results now include latest-attempt/all-attempt controls, question answer counts,
+student-number answer highlighting, standards/domain summaries, and cross-benchmark averages.
+Production reads scoped graded attempts and item responses from Ethan only after adult authorization.
+Preview reads only test portal attempts and uses server-only bank keys to grade those practice records;
+it never reads Ethan's production submissions. The 2026–2027 elementary school thresholds are
+clearly labeled reference bands, not official student or school grades. No scoring scale is applied
+to the separate i-Ready tutoring levels.
+
+Leadership checks now collect participant names as bounded metadata. Only the facilitator's
+individual response view receives them; prior nameless entries remain valid. Aggregate Streamlit
+charts continue to use calibration numbers.
+
+The protected Path to a B web brief and its two-page PDF use Dr. Wards' supplied targets:
+65 + 52 + 57 + 46 + 48 + 62 = 330 (55%), with +125 total points, a 270-point C floor, and +56 from
+Math. Historical D labels retain their prior-scale context. `scripts/build-wayman-brief.py` rebuilds
+the PDF with ReportLab; it requires ReportLab and optionally macOS Georgia fonts.

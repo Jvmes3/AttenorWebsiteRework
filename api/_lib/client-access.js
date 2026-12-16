@@ -5,7 +5,8 @@ const { previewEnabled } = require("./portal-store");
 const COOKIE = "attenor_portal_client";
 const MAX_AGE = 60 * 60 * 8;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
-const SERVICES = new Set(["impact", "benchmarks", "leadership"]);
+const SERVICES = new Set(["impact", "benchmarks", "leadership", "tutoring"]);
+let previewTutoringHash;
 class ClientAccessError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -22,6 +23,15 @@ function clients() {
       { id: "leadership-demo", username: "leadership", displayName: "Leadership team", organization: "Attenor Collaborative", passwordHash: `scrypt$attenor-leadership-client-preview$${scryptSync("Coherence26!", "attenor-leadership-client-preview", 64).toString("base64url")}`, services: ["leadership"], sessionSlugs: ["leadership-demo"] }
     ];
   } else values = [];
+  // These review accounts can reach only the synthetic environment=test roster.
+  // They never exist in production or grant Impact/benchmark/admin access.
+  if (previewEnabled() && Array.isArray(values) && values.length <= 494) {
+    for (const [username, tutoringRole] of [['WaymanDirector','director'], ['WaymanCoordinator','coordinator'], ['WaymanCoach','coach'], ['WaymanELACoach','ela-coach'], ['WaymanMathCoach','math-coach'], ['WaymanViewer','viewer']]) {
+      if (values.some(value => value.username?.toLowerCase() === username.toLowerCase())) continue;
+      previewTutoringHash ||= `scrypt$attenor-tutoring-preview$${scryptSync('TutorPreview26!', 'attenor-tutoring-preview', 64).toString('base64url')}`;
+      values.push({ id: `preview-${username.toLowerCase()}`, username, displayName: `${username.replace('Wayman', '')} · Test role`, organization: 'Wayman Academy of Arts', passwordHash: previewTutoringHash, services: ['tutoring'], sessionSlugs: [], tutoringRole });
+    }
+  }
   if (!Array.isArray(values) || values.length > 500) failConfig();
   const ids = new Set(), usernames = new Set();
   return values.map(value => {
@@ -31,8 +41,9 @@ function clients() {
     if (value.services.includes("leadership") !== !!value.sessionSlugs.length) failConfig();
     if (value.services.includes("benchmarks") && (value.id !== "wayman" || !/^Wayman Academy of (?:the )?Arts$/i.test(value.organization))) failConfig();
     if (value.services.includes("impact") && (typeof value.impactUsername !== "string" || !value.impactUsername || value.impactUsername.length > 160)) failConfig();
+    if ((value.services.includes('tutoring') || value.tutoringRole !== undefined) && (!/^Wayman Academy of (?:the )?Arts$/i.test(value.organization) || !require('../../assets/tutoring-model').roles.includes(value.tutoringRole))) failConfig();
     ids.add(value.id); usernames.add(username);
-    return { id: value.id, username, displayName: value.displayName.trim(), organization: value.organization.trim(), passwordHash: value.passwordHash, services: [...value.services].sort(), sessionSlugs: [...value.sessionSlugs].sort(), impactUsername: value.services.includes("impact") ? value.impactUsername : null };
+    return { id: value.id, username, displayName: value.displayName.trim(), organization: value.organization.trim(), passwordHash: value.passwordHash, services: [...value.services].sort(), sessionSlugs: [...value.sessionSlugs].sort(), impactUsername: value.services.includes("impact") ? value.impactUsername : null, ...(value.tutoringRole ? { tutoringRole: value.tutoringRole } : {}) };
   });
 }
 function secret() {
@@ -69,7 +80,8 @@ function authenticate(username, password) {
   return client && verifyPassword(password, client.passwordHash) ? client : null;
 }
 function identity(client) {
-  return { authenticated: true, role: "client", profile: { clientId: client.id, displayName: client.displayName, organization: client.organization }, permissions: { impact: client.services.includes("impact"), benchmarks: client.services.includes("benchmarks"), leadership: client.services.includes("leadership"), facilitator: false }, sessionSlugs: client.sessionSlugs, mode: previewEnabled() ? "preview" : "connected" };
+  const tutoringRole = client.services.includes('tutoring') ? client.tutoringRole : client.id === 'wayman' && client.services.includes('benchmarks') && /^Wayman Academy of (?:the )?Arts$/i.test(client.organization) ? (client.tutoringRole || 'viewer') : null;
+  return { authenticated: true, role: "client", profile: { clientId: client.id, displayName: client.displayName, organization: client.organization }, permissions: { impact: client.services.includes("impact"), benchmarks: client.services.includes("benchmarks"), leadership: client.services.includes("leadership"), facilitator: false, tutoring: !!tutoringRole }, ...(tutoringRole ? { tutoringRole } : {}), sessionSlugs: client.sessionSlugs, mode: previewEnabled() ? "preview" : "connected" };
 }
 function permitsSession(identity, session) {
   if (identity?.role === "facilitator") return true;

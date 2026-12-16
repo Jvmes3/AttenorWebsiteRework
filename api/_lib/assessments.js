@@ -119,8 +119,12 @@ function benchmarkGrade(row) {
 }
 async function productionBenchmarkSession(result, session) {
   const year = process.env.WAYMAN_SCHOOL_YEAR || "2026-2027";
-  let submissions;
-  try { submissions = await require("./wayman-supabase").submissions(session.benchmark, year); }
+  let submissions, detail;
+  try {
+    const server = require('./wayman-supabase');
+    if (server.connectionEnv().secretKeys.default) { detail = await server.details(session.benchmark, year); submissions = detail.submissions; }
+    else submissions = await server.submissions(session.benchmark, year);
+  }
   catch { throw new AssessmentError(503, "Benchmark results could not be confirmed from Ethan’s database. Please check the server connection."); }
   const scores = submissions.map(benchmarkGrade).filter(score => score !== null);
   result.responseCount = submissions.length;
@@ -129,6 +133,13 @@ async function productionBenchmarkSession(result, session) {
     result.analytics.average = Number((scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(2));
     result.analytics.min = Math.min(...scores);
     result.analytics.max = Math.max(...scores);
+  }
+  if (detail) {
+    const analyze = require('../../assets/benchmark-analytics').analyze;
+    try { result.analytics.views = { latest: analyze(detail), all: analyze(detail, 'all') }; }
+    catch { throw new AssessmentError(503, 'Saved benchmark answers need review before results can be displayed.'); }
+    result.analytics.rubric = '2026–2027 elementary school grading reference';
+    result.analytics.questionCount = detail.questions.length;
   }
   return result;
 }
@@ -166,7 +177,7 @@ async function adminSession(session) {
       result.analytics.count = cohort.length;
       // Administrators can review a saved calibration without waiting for the
       // aggregate threshold; client leadership accounts never receive analytics.
-      result.analytics.reflections = cohort.map(entry => ({ responseId: entry.id, submittedAt: entry.submittedAt, answers: entry.payload.answers, ...(entry.payload.format ? { format: entry.payload.format } : {}) }));
+      result.analytics.reflections = cohort.map(entry => ({ responseId: entry.id, submittedAt: entry.submittedAt, answers: entry.payload.answers, ...(entry.payload.participantName ? { participantName: entry.payload.participantName } : {}), ...(entry.payload.format ? { format: entry.payload.format } : {}) }));
       if (cohort.length < threshold) return result;
       result.analytics.ready = true;
       const tally = (id, options) => Object.fromEntries(options.map(option => [option, cohort.filter(entry => entry.payload.answers[id] === option).length]));
@@ -196,6 +207,32 @@ async function adminSession(session) {
       return { dimension, average: Number((scores.reduce((sum, value) => sum + value, 0) / scores.length).toFixed(2)), min: Math.min(...scores), max: Math.max(...scores) };
     });
   } else {
+    const server = require('./wayman-supabase');
+    if (previewEnabled() && server.configured() && server.connectionEnv().secretKeys.default) {
+      // Only question-bank keys are read from Ethan. Test attempts always come
+      // from the environment=test portal store; live submissions are never read.
+      let bank;
+      try { bank = await server.gradingQuestions(session.benchmark); }
+      catch { throw new AssessmentError(503, 'The test question bank could not be confirmed.'); }
+      const detail = { questions: bank, submissions: [], responses: [] };
+      for (const entry of responses) {
+        const saved = entry.payload?.answers;
+        if (!Array.isArray(saved) || saved.length !== bank.length) continue;
+        const answers = new Map(saved.map(answer => [String(answer.question_id ?? answer.questionId), answer.selected_answer ?? answer.answer]));
+        if (answers.size !== bank.length || bank.some(q => !['A', 'B', 'C', 'D'].includes(answers.get(String(q.id))))) continue;
+        const score = bank.filter(q => answers.get(String(q.id)) === q.correct_answer).length;
+        const submitted_at = entry.submittedAt;
+        if (!submitted_at || !Number.isFinite(Date.parse(submitted_at))) continue;
+        detail.submissions.push({ id: entry.id, student_code: entry.payload.studentNumber || entry.payload.studentCode || '', teacher_name: entry.payload.teacherName || '', score, total_questions: bank.length, percent_correct: Number((score / bank.length * 100).toFixed(2)), submitted_at });
+        detail.responses.push(...bank.map(q => ({ submission_id: entry.id, question_id: q.id, selected_answer: answers.get(String(q.id)), is_correct: answers.get(String(q.id)) === q.correct_answer })));
+      }
+      const analyze = require('../../assets/benchmark-analytics').analyze;
+      result.analytics.views = { latest: analyze(detail), all: analyze(detail, 'all') };
+      result.analytics.source = 'portal-test'; result.analytics.sourceLabel = 'Test practice results'; result.analytics.schoolYear = process.env.WAYMAN_SCHOOL_YEAR || '2026-2027';
+      result.analytics.ready = detail.submissions.length > 0; result.analytics.count = detail.submissions.length;
+      result.analytics.questionCount = bank.length;
+      return result;
+    }
     if (responses.length < threshold) return result;
     const scores = responses.map((entry) => entry.payload?.score).filter((score) => Number.isFinite(score) && score >= 0 && score <= 100);
     if (scores.length >= threshold) {

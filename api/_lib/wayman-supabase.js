@@ -90,4 +90,42 @@ function submit(rpc, values) {
   // The RPC must additionally validate membership, grade and save atomically.
   return serverSdk().then(({ createAdminClient }) => checked(createAdminClient({ env }).rpc(rpc, values)));
 }
-module.exports = { configured, connectionEnv, questions, catalog, submissions, submit };
+// Only administrator / assigned Wayman adult handlers may call this method.
+// The public question endpoint continues to use questions(), never this projection.
+async function details(number, year) {
+  const bank = source(number), env = connectionEnv();
+  if (!/^20\d{2}-20\d{2}$/.test(year) || Number(year.slice(5)) !== Number(year.slice(0, 4)) + 1 || !env.secretKeys.default) throw new WaymanConnectionError('The Wayman results connection needs attention.');
+  const { createAdminClient } = await serverSdk();
+  const client = createAdminClient({ env });
+  const questions = await checked(client.from(bank.table).select(`${QUESTION_FIELDS},correct_answer`).eq('assessment_id', bank.assessmentId).order('question_number').limit(101));
+  if (!Array.isArray(questions) || questions.length > 100) throw new WaymanConnectionError('The Wayman question bank could not be confirmed.');
+  const attempts = [];
+  for (let offset = 0; offset <= MAX_SUBMISSIONS; offset += SUBMISSION_PAGE_SIZE) {
+    const page = await checked(client.from('wayman_submissions').select(`id,student_code,teacher_name,${SUBMISSION_FIELDS}`).eq('assessment_id', bank.assessmentId).eq('school_year', year).order('submitted_at').order('id').range(offset, offset + SUBMISSION_PAGE_SIZE - 1));
+    if (!Array.isArray(page) || page.some(row => Number(row.assessment_id) !== bank.assessmentId || row.school_year !== year || typeof row.id !== 'string')) throw new WaymanConnectionError('The Wayman results response could not be confirmed.');
+    attempts.push(...page);
+    if (attempts.length > MAX_SUBMISSIONS) throw new WaymanConnectionError('This results view is too large. Contact Attenor for a narrower reporting period.');
+    if (page.length < SUBMISSION_PAGE_SIZE) break;
+  }
+  const answers = [];
+  for (let start = 0; start < attempts.length; start += 50) {
+    const ids = attempts.slice(start, start + 50).map(row => row.id);
+    for (let offset = 0; offset <= 5000; offset += 500) {
+      const page = await checked(client.from('wayman_responses').select('submission_id,assessment_id,question_id,selected_answer,is_correct').eq('assessment_id', bank.assessmentId).in('submission_id', ids).order('id').range(offset, offset + 499));
+      if (!Array.isArray(page) || page.some(row => Number(row.assessment_id) !== bank.assessmentId || !ids.includes(row.submission_id))) throw new WaymanConnectionError('The Wayman answer response could not be confirmed.');
+      answers.push(...page);
+      if (page.length < 500) break;
+      if (offset === 5000) throw new WaymanConnectionError('The Wayman answer response exceeded its expected size.');
+    }
+  }
+  return { questions, submissions: attempts, responses: answers };
+}
+async function gradingQuestions(number) {
+  const bank = source(number), env = connectionEnv();
+  if (!env.secretKeys.default) throw new WaymanConnectionError('The Wayman grading connection needs attention.');
+  const { createAdminClient } = await serverSdk();
+  const rows = await checked(createAdminClient({ env }).from(bank.table).select(`${QUESTION_FIELDS},correct_answer`).eq('assessment_id', bank.assessmentId).order('question_number').limit(101));
+  if (!Array.isArray(rows) || !rows.length || rows.length > 100) throw new WaymanConnectionError('The Wayman question bank could not be confirmed.');
+  return rows;
+}
+module.exports = { configured, connectionEnv, questions, catalog, submissions, submit, details, gradingQuestions };

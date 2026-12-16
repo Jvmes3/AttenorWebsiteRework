@@ -38,7 +38,7 @@ function configure(context, name, value) {
   context.mock.method(store, "available", () => false);
   const { result, cookie } = await login("Wayman", "Eagles_FY26!", { role: "facilitator", services: ["leadership"], permissions: { facilitator: true } });
   assert.equal(result.body.role, "client");
-  assert.deepEqual(result.body.permissions, { impact: true, benchmarks: true, leadership: false, facilitator: false });
+  assert.deepEqual(result.body.permissions, { impact: true, benchmarks: true, leadership: false, facilitator: false, tutoring: true });
   assert.equal(JSON.stringify(result.body).includes("passwordHash"), false);
   assert.match(result.headers["Set-Cookie"][0], /HttpOnly; SameSite=Strict/);
   assert.ok(result.headers["Set-Cookie"].some(value => value.startsWith("attenor_assessment_admin=") && value.includes("Max-Age=0")));

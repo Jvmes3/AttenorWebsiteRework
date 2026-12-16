@@ -31,6 +31,7 @@
   let answers = {};
   let studentCode = "";
   let teacherName = "";
+  let participantName = "";
   let adminSessions = [];
   let adminTab = "sessions";
   let selectedSlug = "";
@@ -143,6 +144,11 @@
         return /^[a-z0-9][a-z0-9-]{0,79}$/.test(slug) ? openSession(slug) : fail("Please use the complete link from your facilitator.");
       }
       if (/^\/benchmark-(?:[1-9]|1\d|2[0-2])$/.test(path)) { window.location.replace(path); return; }
+      if (new URLSearchParams(window.location.search).get("view") === "tutoring") {
+        if (!permissions().tutoring) return accessDenied();
+        setView('<div id="tutoringRoot"></div>', "Tutoring", "tutoring");
+        return window.TutoringView.mount(document.querySelector("#tutoringRoot"));
+      }
       if (new URLSearchParams(window.location.search).get("view") === "benchmarks") return permissions().benchmarks ? openClientDashboard() : accessDenied();
       const result = await api("session?catalog=1");
       catalog = result.sessions || [];
@@ -162,7 +168,8 @@
     const clientName = portalIdentity.profile?.displayName || "your team";
     const cards = [];
     if (services.impact) cards.push(`<article class="tool-card"><p class="eyebrow">Your organization’s library</p><h2>Impact reports</h2><p>Open the private reports and documents prepared for your organization.</p><a class="button secondary" href="/impact">Open Impact</a></article>`);
-    if (services.benchmarks) cards.push(`<article class="tool-card"><p class="eyebrow">Student progress</p><h2>Benchmark dashboard</h2><p>Review your school’s saved benchmark responses. Your school’s leadership team and teachers share this view.</p><a class="button secondary" href="/assessments?view=benchmarks">View benchmark dashboard</a></article>`);
+    if (services.benchmarks) cards.push(`<article class="tool-card"><p class="eyebrow">Student progress</p><h2>Science Benchmarks</h2><p>Review your school’s saved benchmark responses. Your school’s leadership team and teachers share this view.</p><a class="button secondary" href="/assessments?view=benchmarks">View Science Benchmarks</a></article>`);
+    if (services.tutoring) cards.push(`<article class="tool-card"><p class="eyebrow">Shared support · measurable growth</p><h2>Tutoring progress monitoring</h2><p>Update tutor assignments, track PM1–PM3 progress, and review the program summary.</p><a class="button secondary" href="/assessments?view=tutoring">Open tutoring</a></article>`);
     if (services.leadership) cards.push(`<article class="tool-card"><p class="eyebrow">Discover · Design · Decode · Deploy</p><h2>Leadership Coherence Check</h2><p>Record the ratings and conclusions from the eight sections of your completed in-person workshop.</p>${assigned.length ? assigned.map(item => `<div class="client-assignment"><strong>${esc(item.name)}</strong><p>${esc(item.organization)}</p>${item.status === 'open' ? `<a class="button secondary" href="${esc(routeFor(item))}">Open my check</a>` : '<span class="pill neutral">Session closed</span>'}</div>`).join('') : '<p class="empty-state">Your facilitator will assign a session when it is ready.</p>'}</article>`);
     setView(`${notice()}<div class="page-heading"><div><p class="eyebrow">Private client portal</p><h1>Welcome, ${esc(clientName)}.</h1><p>Your organization’s services, together in one place.</p></div></div><div class="tool-grid client-service-grid">${cards.join('') || '<p class="empty-state">No services have been assigned yet. Contact Attenor for help.</p>'}</div>`, "Overview", "assessments");
   }
@@ -182,7 +189,9 @@
     const benchmarkSessions = sessions.filter(item => item.type === "benchmark");
     const selected = benchmarkSessions.find(item => item.slug === selectedSlug) || benchmarkSessions[0];
     selectedSlug = selected?.slug || "";
-    setView(`${notice()}<div class="page-heading"><div><p class="eyebrow">${esc(portalIdentity.profile?.organization || 'School progress')} · Private adult access</p><h1>Benchmark dashboard.</h1><p>Leadership and teachers share the same school results. Students use their direct assessment links.</p></div><button class="button small secondary" id="refreshClient" type="button">Refresh results</button></div>${benchmarkSessions.length ? `<div class="admin-toolbar"><div class="field session-picker"><label for="clientSessionPicker">Viewing benchmark</label><select id="clientSessionPicker">${benchmarkSessions.map(item => `<option value="${esc(item.slug)}" ${item.slug === selectedSlug ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></div></div><div class="stat-row"><div class="stat-card"><span>Responses received</span><strong>${selected.responseCount ?? '—'}</strong><small>This benchmark</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.benchmark}</strong><small>Grade 5 science</small></div></div>${analyticsPanel(selected)}<div class="join-strip"><div><h3>Student assessment link</h3><p>Share this benchmark’s direct link with your students.</p></div><a class="text-link" href="${esc(routeFor(selected))}" target="_blank" rel="noopener">Open student assessment</a></div>` : '<div class="empty-state">No benchmark results are connected to this account yet. Attenor will make them available when the data connection is ready.</div>'}`, "Benchmark dashboard", "wayman");
+    setView(`${notice()}<div class="page-heading"><div><p class="eyebrow">${esc(portalIdentity.profile?.organization || 'School progress')} · Private adult access</p><h1>Science Benchmarks.</h1><p>Leadership and teachers share the same school results. Students use their direct assessment links.</p></div><button class="button small secondary" id="refreshClient" type="button">Refresh results</button></div>${benchmarkSessions.length ? `<div class="admin-toolbar"><div class="field session-picker"><label for="clientSessionPicker">Viewing benchmark</label><select id="clientSessionPicker">${benchmarkSessions.map(item => `<option value="${esc(item.slug)}" ${item.slug === selectedSlug ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></div></div><div class="stat-row"><div class="stat-card"><span>Responses received</span><strong>${selected.responseCount ?? '—'}</strong><small>This benchmark</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.benchmark}</strong><small>Grade 5 science</small></div></div>${analyticsPanel(selected)}<div class="join-strip"><div><h3>Student assessment link</h3><p>Share this benchmark’s direct link with your students.</p></div><a class="text-link" href="${esc(routeFor(selected))}" target="_blank" rel="noopener">Open student assessment</a></div>` : '<div class="empty-state">No benchmark results are connected to this account yet. Attenor will make them available when the data connection is ready.</div>'}`, "Benchmark dashboard", "wayman");
+    const benchmarkRoot = document.querySelector('[data-benchmark-result]');
+    if (benchmarkRoot && selected?.analytics?.views) window.BenchmarkView.mount(benchmarkRoot, selected, benchmarkSessions);
     document.querySelector('#refreshClient').addEventListener('click', openClientDashboard);
     document.querySelector('#clientSessionPicker')?.addEventListener('change', event => { selectedSlug = event.currentTarget.value; renderClientDashboard(sessions); });
   }
@@ -263,7 +272,7 @@
 
   function draftKey() { return `attenor-coherence-${calibration.format}-draft:${session.slug}`; }
   function saveDraft() {
-    try { sessionStorage.setItem(draftKey(), JSON.stringify({ version: 2, format: calibration.format, answers: calibrationAnswers, step, narrativeStep, submissionId })); } catch { /* Storage is optional. */ }
+    try { sessionStorage.setItem(draftKey(), JSON.stringify({ version: 2, format: calibration.format, answers: calibrationAnswers, participantName, step, narrativeStep, submissionId })); } catch { /* Storage is optional. */ }
   }
   function restoreDraft() {
     try {
@@ -275,6 +284,7 @@
           if (Array.isArray(value) && value.every(item => typeof item === 'string' && f.options.includes(item)) && new Set(value).size === value.length) calibrationAnswers[f.id] = [...value];
         } else if (typeof value === "string" && value.length <= 1000 && (!f.options || !value || f.options.includes(value))) calibrationAnswers[f.id] = value;
       }
+      if (typeof draft.participantName === "string" && draft.participantName.length <= 120) participantName = draft.participantName;
       step = Number.isInteger(draft.step) && draft.step >= 0 && draft.step <= 8 ? draft.step : 0;
       narrativeStep = Number.isInteger(draft.narrativeStep) && draft.narrativeStep >= 0 && draft.narrativeStep <= 2 ? draft.narrativeStep : 0;
       if (/^[0-9a-f-]{36}$/i.test(draft.submissionId || "")) submissionId = draft.submissionId;
@@ -286,13 +296,13 @@
   }
   function leadershipFrame(content) {
     const completed = dimensions.filter((_, i) => sectionComplete(i)).length;
-    setView(`<div class="coherence-page">${notice()}<header class="coherence-heading"><div><p class="eyebrow">${esc(session.organization)} · Workshop results</p><h1>Leadership Coherence Check</h1></div><p>Record the ratings and conclusions from your in-person session.</p></header><div class="coherence-progress"><div class="progress-meta"><span>${step === 8 ? "Review your entries" : `Section ${String(step + 1).padStart(2, '0')} of 08`}</span><span>${completed} of 8 complete</span></div><div class="progress-track" role="progressbar" aria-label="Completed sections" aria-valuenow="${completed}" aria-valuemin="0" aria-valuemax="8"><div class="progress-fill" style="width:${completed / 8 * 100}%"></div></div></div><div class="coherence-layout">${stepNav()}<section class="question-panel coherence-sheet">${content}</section></div><p class="coherence-draft-note">Draft saved in this tab. Use roles for owners and avoid identifying details.</p></div>`, "Your calibration", "leadership");
+    setView(`<div class="coherence-page">${notice()}<header class="coherence-heading"><div><p class="eyebrow">${esc(session.organization)} · Workshop results</p><h1>Leadership Coherence Check</h1></div><p>Record the ratings and conclusions from your in-person session.</p></header><div class="coherence-progress"><div class="progress-meta"><span>${step === 8 ? "Review your entries" : `Section ${String(step + 1).padStart(2, '0')} of 08`}</span><span>${completed} of 8 complete</span></div><div class="progress-track" role="progressbar" aria-label="Completed sections" aria-valuenow="${completed}" aria-valuemin="0" aria-valuemax="8"><div class="progress-fill" style="width:${completed / 8 * 100}%"></div></div></div><div class="coherence-layout">${stepNav()}<section class="question-panel coherence-sheet">${content}</section></div><p class="coherence-draft-note">Draft saved in this tab. Your participant name is visible to the facilitator. Use roles for action owners.</p></div>`, "Your calibration", "leadership");
     document.querySelectorAll("[data-step]").forEach(button => button.addEventListener("click", () => { step = Number(button.dataset.step); saveDraft(); renderLeadership(); focusMain(); }));
   }
   function renderLeadership() {
     if (step === 8) return renderLeadershipReview();
     const section = dimensions[step];
-    leadershipFrame(`<header class="coherence-section-heading"><p class="eyebrow">${section.stage}</p><h2>${section.title}</h2><p class="question-description">${section.intro}</p></header><form id="reflectionForm" novalidate>${window.CoherenceUI.renderSection(step, calibrationAnswers, calibration, esc)}<div class="coherence-actions"><p class="status-message" id="reflectionStatus" role="alert"></p><div class="assessment-actions"><button type="button" class="button secondary" id="previousDimension" ${step === 0 ? 'disabled' : ''}>Back</button><button class="button" type="submit">${step === 7 ? 'Review my entries' : 'Next section'}</button></div></div></form>`);
+    leadershipFrame(`<header class="coherence-section-heading"><p class="eyebrow">${section.stage}</p><h2>${section.title}</h2><p class="question-description">${section.intro}</p></header><form id="reflectionForm" novalidate>${step === 0 ? `<div class="field"><label for="participantName">Participant name</label><input id="participantName" name="participantName" value="${esc(participantName)}" maxlength="120" autocomplete="name" required><small>Matches your paper check. Visible only in the facilitator’s individual response view.</small></div>` : ""}${window.CoherenceUI.renderSection(step, calibrationAnswers, calibration, esc)}<div class="coherence-actions"><p class="status-message" id="reflectionStatus" role="alert"></p><div class="assessment-actions"><button type="button" class="button secondary" id="previousDimension" ${step === 0 ? 'disabled' : ''}>Back</button><button class="button" type="submit">${step === 7 ? 'Review my entries' : 'Next section'}</button></div></div></form>`);
     const form = document.querySelector('#reflectionForm');
     const narrativeTabs = [...form.querySelectorAll('[data-narrative-tab]')];
     function activateNarrative(index, focus = false) {
@@ -316,6 +326,7 @@
     });
     if (step === 3) activateNarrative(narrativeStep);
     form.addEventListener('input', event => {
+      if (event.target.name === 'participantName') { participantName = event.target.value; saveDraft(); return; }
       if (!Object.hasOwn(calibrationAnswers, event.target.name)) return;
       calibrationAnswers[event.target.name] = event.target.type === 'checkbox' ? [...form.querySelectorAll(`input[name="${event.target.name}"]:checked`)].map(input => input.value) : event.target.value; saveDraft();
       if (event.target.name === 'alignment') { const output = form.querySelector('[data-alignment-output]'); if (output) output.textContent = `${event.target.value} / 5 · ${calibration.alignmentLabels[Number(event.target.value) - 1]}`; }
@@ -324,6 +335,7 @@
     document.querySelector('#previousDimension').addEventListener('click', () => { step--; saveDraft(); renderLeadership(); focusMain(); });
     form.addEventListener('submit', event => {
       event.preventDefault();
+      if (step === 0 && !participantName.trim()) { document.querySelector("#reflectionStatus").textContent = "Enter the participant name shown on your paper check."; form.querySelector("#participantName").focus(); return; }
       const issues = calibration.errors(calibrationAnswers, step);
       form.querySelectorAll('[aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
       if (issues.length) {
@@ -341,12 +353,13 @@
   }
   function renderLeadershipReview() {
     const incomplete = dimensions.findIndex((_, index) => !sectionComplete(index));
-    leadershipFrame(`<p class="eyebrow">One last look</p><h2>Review your calibration.</h2><p class="question-description">Check the ratings and conclusions recorded from your completed workshop before submitting.</p>${dimensions.map((section, index) => `<div class="calibration-review-heading"><strong>${esc(section.name)}</strong><span>${sectionComplete(index) ? 'Complete' : 'Needs attention'}</span><button class="text-link" type="button" data-edit="${index}">Edit<span class="sr-only"> ${esc(section.name)}</span></button></div>`).join('')}${calibrationReview(calibrationAnswers)}<p class="status-message" id="submitStatus" role="status"></p><div class="assessment-actions"><button class="button secondary" id="backToReflection" type="button">Back</button><button class="button" id="submitReflection" type="button">${incomplete >= 0 ? 'Finish my calibration' : 'Submit my calibration'}</button></div>`);
+    leadershipFrame(`<p class="eyebrow">One last look</p><h2>Review your calibration.</h2><p class="question-description">Check the ratings and conclusions recorded from your completed workshop before submitting.</p><p><strong>Participant:</strong> ${esc(participantName || "Name needed")}</p>${dimensions.map((section, index) => `<div class="calibration-review-heading"><strong>${esc(section.name)}</strong><span>${sectionComplete(index) ? 'Complete' : 'Needs attention'}</span><button class="text-link" type="button" data-edit="${index}">Edit<span class="sr-only"> ${esc(section.name)}</span></button></div>`).join('')}${calibrationReview(calibrationAnswers)}<p class="status-message" id="submitStatus" role="status"></p><div class="assessment-actions"><button class="button secondary" id="backToReflection" type="button">Back</button><button class="button" id="submitReflection" type="button">${incomplete >= 0 ? 'Finish my calibration' : 'Submit my calibration'}</button></div>`);
     document.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => { step = Number(button.dataset.edit); saveDraft(); renderLeadership(); focusMain(); }));
     document.querySelector('#backToReflection').addEventListener('click', () => { step = 7; saveDraft(); renderLeadership(); focusMain(); });
     document.querySelector('#submitReflection').addEventListener('click', async event => {
       if (incomplete >= 0) { step = incomplete; renderLeadership(); focusMain(); return; }
-      await submitResponse(event.currentTarget, { version: 2, format: calibration.format, answers: calibrationAnswers });
+      if (!participantName.trim()) { step = 0; renderLeadership(); document.querySelector("#participantName")?.focus(); return; }
+      await submitResponse(event.currentTarget, { version: 2, format: calibration.format, participantName: participantName.trim(), answers: calibrationAnswers });
     });
   }
 
@@ -493,6 +506,7 @@
   }
   function analyticsPanel(selected) {
     const analytics = selected.analytics;
+    if (selected.type === "benchmark" && analytics?.views) return '<div data-benchmark-result></div>';
     const liveBenchmark = selected.type === "benchmark" && analytics?.source === "ethan-production";
     const benchmarkSource = liveBenchmark ? `<p class="benchmark-source">${esc(analytics.sourceLabel || "Ethan production")} · ${esc(analytics.schoolYear)}</p>` : "";
     if (selected.type === "benchmark" && analytics?.ready && Number.isFinite(analytics.average)) {
@@ -523,7 +537,7 @@
   function renderDashboard() {
     const selected = adminSessions.find((item) => item.slug === selectedSlug) || adminSessions[0];
     selectedSlug = selected?.slug || "";
-    setView(`${adminHeading()}<section id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab"><div class="admin-toolbar"><div class="field session-picker"><label for="sessionPicker">Viewing session</label><select id="sessionPicker">${adminSessions.map((item) => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? "selected" : ""}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><span class="connection-state" id="refreshState">${storageMode === "database" ? "Saved responses · refreshes every 10 seconds" : "Preview · refreshes every 10 seconds"}</span></div>${selected ? `<div class="stat-row"><div class="stat-card"><span>${mode === "preview" ? "Practice responses" : "Responses received"}</span><strong id="responseCount">${selected.responseCount ?? "—"}</strong><small>${selected.expectedParticipants ? `of ${selected.expectedParticipants} expected` : "this session"}</small></div><div class="stat-card"><span>Session status</span><strong style="font-size:24px">${selected.status === "open" ? "Open" : selected.status === "closed" ? "Closed" : "Coming soon"}</strong><small>${selected.type === "leadership" ? "Team reflection" : "Student benchmark"}</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.type === "leadership" ? "8" : "7"}</strong><small>${selected.type === "leadership" ? "sections" : "questions"}</small></div></div><div id="analyticsContent">${analyticsPanel(selected)}</div>` : '<div class="empty-state">Create a session to see it here.</div>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Facilitator view", "facilitator");
+    setView(`${adminHeading()}<section id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab"><div class="admin-toolbar"><div class="field session-picker"><label for="sessionPicker">Viewing session</label><select id="sessionPicker">${adminSessions.map((item) => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? "selected" : ""}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><span class="connection-state" id="refreshState">${storageMode === "database" ? "Saved responses · refreshes every 10 seconds" : "Preview · refreshes every 10 seconds"}</span></div>${selected ? `<div class="stat-row"><div class="stat-card"><span>${mode === "preview" ? "Practice responses" : "Responses received"}</span><strong id="responseCount">${selected.responseCount ?? "—"}</strong><small>${selected.expectedParticipants ? `of ${selected.expectedParticipants} expected` : "this session"}</small></div><div class="stat-card"><span>Session status</span><strong style="font-size:24px">${selected.status === "open" ? "Open" : selected.status === "closed" ? "Closed" : "Coming soon"}</strong><small>${selected.type === "leadership" ? "Team reflection" : "Student benchmark"}</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.type === "leadership" ? "8" : selected.analytics?.questionCount ?? "—"}</strong><small>${selected.type === "leadership" ? "sections" : "questions"}</small></div></div><div id="analyticsContent">${analyticsPanel(selected)}</div>` : '<div class="empty-state">Create a session to see it here.</div>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Facilitator view", "facilitator");
     bindAdmin();
     document.querySelector("#sessionPicker").addEventListener("change", (event) => { selectedSlug = event.currentTarget.value; renderDashboard(); });
     refreshAggregateCharts(selected, true);
@@ -540,7 +554,11 @@
     const next = JSON.stringify(selected);
     if (!force && next === aggregateSignature) return;
     aggregateSignature = next;
-    if (!renderFacilitatorCharts(root, selected)) root.innerHTML = analyticsPanel(selected);
+    if (!renderFacilitatorCharts(root, selected)) {
+      root.innerHTML = analyticsPanel(selected);
+      const benchmarkRoot = root.querySelector("[data-benchmark-result]");
+      if (benchmarkRoot && selected.analytics?.views) window.BenchmarkView.mount(benchmarkRoot, selected, adminSessions);
+    }
   }
   function reflectionKey(reflection, index) { return reflection.responseId || `calibration-${index + 1}`; }
   function responseSelection(selected) {
@@ -555,7 +573,7 @@
     if (!selected) return;
     const { reflections, reflection, index, label } = responseSelection(selected);
     const picker = document.querySelector("#calibrationPicker");
-    const options = reflections.map((entry, i) => `<option value="${esc(reflectionKey(entry, i))}">Calibration ${i + 1}</option>`).join("");
+    const options = reflections.map((entry, i) => `<option value="${esc(reflectionKey(entry, i))}">Calibration ${i + 1}${entry.participantName ? ` · ${esc(entry.participantName)}` : ""}</option>`).join("");
     if (picker && (force || options !== individualSignatures.options)) {
       picker.innerHTML = options || '<option value="">No calibrations available</option>';
       picker.disabled = !reflections.length;
@@ -568,9 +586,9 @@
     if (details) {
       const date = reflection?.submittedAt ? new Date(reflection.submittedAt) : null;
       const submitted = date && Number.isFinite(date.getTime()) ? ` · Submitted ${date.toLocaleString()}` : "";
-      details.textContent = reflection ? `Anonymous workshop entry${submitted}. Each section remains open while you review it.` : `${selected.responseCount || 0} responses received. Saved version 2 calibrations appear here as workshop entries arrive.`;
+      details.textContent = reflection ? `${reflection.participantName || "Name not recorded"}${submitted}. Each section remains open while you review it.` : `${selected.responseCount || 0} responses received. Saved version 2 calibrations appear here as workshop entries arrive.`;
     }
-    const answerSignature = JSON.stringify([selected.slug, reflection?.responseId, reflection?.format, reflection?.answers]);
+    const answerSignature = JSON.stringify([selected.slug, reflection?.responseId, reflection?.format, reflection?.participantName, reflection?.answers]);
     const answerRoot = document.querySelector("#individualAnswerContent");
     if (answerRoot && (force || answerSignature !== individualSignatures.answers)) {
       answerRoot.innerHTML = reflection ? calibrationReview(reflection.answers, reflection.format || "full-guide-v2", true) : '<p class="empty-state">No complete calibrations are ready to review for this session yet.</p>';

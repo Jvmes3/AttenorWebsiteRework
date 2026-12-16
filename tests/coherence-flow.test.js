@@ -87,6 +87,9 @@ test('check validates and advances through the three selection-only sections', a
   assert.equal(check.queryAll('input[name="alignment"]').length, 5);
   assert.equal(check.queryAll('[name="northStar"]').length, 0);
   await check.next();
+  assert.match(check.query('#reflectionStatus').textContent, /participant name/);
+  await check.input('participantName', 'Workshop Participant');
+  await check.next();
   assert.match(check.query('#reflectionStatus').textContent, /Complete the highlighted/);
   assert.equal(check.focused().name, 'alignment');
   await check.input('alignment', '4');
@@ -109,7 +112,7 @@ test('check validates and advances through the three selection-only sections', a
 
 test('checkbox drafts survive navigation and reload, then submit the tracker format', async () => {
   const answers = completeAnswers();
-  const storage = new Map([[draftKey, JSON.stringify({ version: 2, format: schema.format, answers, step: 3 })]]);
+  const storage = new Map([[draftKey, JSON.stringify({ version: 2, format: schema.format, participantName: "Workshop Participant", answers, step: 3 })]]);
   const check = await openCheck(storage);
   assert.equal(check.query('[name="barrier0"]').type, 'checkbox');
   await check.input('barrier0', schema.sections[3].fields.find(field => field.id === 'barrier0').options[1]);
@@ -123,6 +126,7 @@ test('checkbox drafts survive navigation and reload, then submit the tracker for
   await restored.next();
   await restored.trigger(restored.query('#submitReflection'), 'click');
   const body = restored.calls.find(call => call.url === '/api/assessment-submit').body;
+  assert.equal(body.participantName, "Workshop Participant");
   assert.equal(body.version, 2);
   assert.equal(body.format, schema.format);
   assert.equal(body.answers.barrier0.length, 2);

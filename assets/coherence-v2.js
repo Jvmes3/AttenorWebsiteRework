@@ -126,9 +126,12 @@
   function normalizeLegacy(input) { return normalizeFor(input, legacySections); }
   function validatePayload(payload) {
     if (payload?.version !== 2 || (payload.format !== undefined && payload.format !== format)) throw new Error('This calibration format is not supported. Please refresh the check.');
-    return payload.format === format
+    if (payload.participantName !== undefined && (typeof payload.participantName !== 'string' || !payload.participantName.trim() || payload.participantName.trim().length > 120)) throw new Error('Enter a participant name of 1–120 characters.');
+    const normalized = payload.format === format
       ? { version: 2, format, answers: normalize(payload.answers) }
       : { version: 2, answers: normalizeLegacy(payload.answers) };
+    if (payload.participantName !== undefined) normalized.participantName = payload.participantName.trim();
+    return normalized;
   }
   return { version: 2, format, sections, legacySections, conditions, mirror, summaryDimensions, alignment, alignmentLabels, legacyAlignment, summary, errors, normalize, normalizeLegacy, validatePayload };
 });

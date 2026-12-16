@@ -25,7 +25,7 @@ async function currentPortal(request) {
   return request[IDENTITY];
 }
 function adminIdentity() {
-  return { authenticated: true, role: "facilitator", profile: null, permissions: { impact: true, benchmarks: true, leadership: true, facilitator: true }, sessionSlugs: [], mode: previewEnabled() ? "preview" : "connected", profileStorage: null };
+  return { authenticated: true, role: "facilitator", profile: null, permissions: { impact: true, benchmarks: true, leadership: true, facilitator: true, tutoring: true }, tutoringRole: 'manager', sessionSlugs: [], mode: previewEnabled() ? "preview" : "connected", profileStorage: null };
 }
 async function requireRole(request, role) {
   const identity = await currentPortal(request);

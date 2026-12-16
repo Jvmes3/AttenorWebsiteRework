@@ -104,6 +104,7 @@ async function loadAccount(username = "") {
     const portalResponse = await fetch("/api/portal", { cache: "no-store" });
     if (!portalResponse.ok) throw new Error("Portal access could not be confirmed. Please try again.");
     portalIdentity = await portalResponse.json();
+    document.querySelector('#impactRole').textContent = portalIdentity?.permissions?.facilitator ? 'Admin view' : portalIdentity?.profile?.displayName || 'Private reports';
     if (portalIdentity.authenticated) {
       const permissions = portalIdentity.permissions || (portalIdentity.role === "facilitator" ? { impact: true, benchmarks: true, leadership: true, facilitator: true } : {});
       document.querySelectorAll('[data-impact-permission]').forEach(link => { link.hidden = !permissions[link.dataset.impactPermission]; });
