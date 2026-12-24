@@ -5,7 +5,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   const roles = ['manager', 'director', 'coordinator', 'coach', 'ela-coach', 'math-coach', 'viewer'];
-  const assignments = ['tutor', 'interventionCoach', 'elaCoach', 'mathCoach'];
+  const assignments = ['director', 'teacher', 'tutor', 'supportStaff', 'interventionCoach', 'elaCoach', 'mathCoach'];
   const periods = ['pm1', 'pm2', 'pm3'];
   function fields(role, subject) {
     if (!roles.includes(role)) return [];
@@ -27,6 +27,17 @@
   }
   function applyUpdate(data, action, role) {
     const next = structuredClone(data);
+    if (action.action === 'addStudent') {
+      if (role !== 'manager') throw new Error('Your staff role cannot add students.');
+      const { studentNumber, grade, subjects } = action;
+      if (![3, 4, 5].includes(grade) || typeof studentNumber !== 'string' || !/^\d{2,40}$/.test(studentNumber) || !studentNumber.startsWith(String(grade))) throw new Error('Use a numeric student ID beginning with the student’s grade (3, 4, or 5).');
+      if (!Array.isArray(subjects) || !subjects.length || subjects.length > 2 || new Set(subjects).size !== subjects.length || subjects.some(s => !['Math', 'Reading'].includes(s))) throw new Error('Choose Math, Reading, or both subjects.');
+      if (next.students.some(s => (s.studentNumber || s.id) === studentNumber || s.id === `student-${studentNumber}`)) throw new Error('This student ID is already in the roster.');
+      const id = `student-${studentNumber}`;
+      next.students.push({ id, studentNumber, grade });
+      for (const subject of subjects) next.enrollments.push({ id: `tutoring-${studentNumber}-${subject.toLowerCase()}`, studentId: id, subject, tutor: '', pm1: {}, pm2: {}, pm3: {} });
+      return next;
+    }
     const enrollment = next.enrollments.find(row => row.id === action.enrollmentId);
     if (!enrollment) throw new Error('This tutoring enrollment was not found.');
     const allowed = fields(role, enrollment.subject);
@@ -54,12 +65,13 @@
     const students = new Map(data.students.map(student => [student.id, student]));
     const rows = data.enrollments.filter(row => {
       const s = students.get(row.studentId);
-      return s && (!filter.grade || s.grade === Number(filter.grade)) && (!filter.gender || s.gender === filter.gender) && (!filter.subject || row.subject === filter.subject) && (!filter.tutor || row.tutor === filter.tutor) && (!filter.search || `${s.firstName} ${s.lastName} ${row.tutor || ''}`.toLowerCase().includes(filter.search.toLowerCase()));
+      return s && (!filter.grade || s.grade === Number(filter.grade)) && (!filter.gender || s.gender === filter.gender) && (!filter.subject || row.subject === filter.subject) && (!filter.tutor || row.tutor === filter.tutor) && (!filter.search || `${s.studentNumber || s.id} ${row.tutor || ''}`.toLowerCase().includes(filter.search.toLowerCase()));
     });
     const average = values => values.length ? Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(2)) : null;
     const math = new Set(rows.filter(r => r.subject === 'Math').map(r => r.studentId));
     const reading = new Set(rows.filter(r => r.subject === 'Reading').map(r => r.studentId));
     return { rows, uniqueStudents: new Set(rows.map(r => r.studentId)).size, math: math.size, reading: reading.size,
+      tutors: new Set(rows.map(r => r.tutor).filter(Boolean)).size,
       both: [...math].filter(id => reading.has(id)).length,
       periods: periods.map(key => {
         const complete = rows.filter(r => met(r[key]) !== null);

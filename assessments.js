@@ -32,6 +32,44 @@
   let studentCode = "";
   let teacherName = "";
   let participantName = "";
+  let participantPage = true;
+  let participantInfo = { district: '', school: '', role: '', assessmentDate: '' };
+  let draftChange = 0, draftSaved = 0;
+  let draftRevision = 0, draftTimer = null, draftQueue = Promise.resolve(), draftConflict = false;
+  let draftStatus = 'Shared account: drafts stay in this tab. Use an individual account to resume on another device.';
+  let savedReceipt = null;
+  const responseFilters = { participantName: '', district: '', school: '' };
+  const personalProgress = () => portalIdentity?.individual === true && portalIdentity?.role === 'client';
+  const currentDraft = () => ({ version: 2, format: calibration.format, answers: calibrationAnswers, participantName, participantInfo, participantReady: !participantPage, step, narrativeStep, submissionId });
+  async function progressRequest(body) {
+    const response = await fetch(`/api/assessments?operation=progress&session=${encodeURIComponent(session.slug)}`, { method: body ? 'POST' : 'GET', cache: 'no-store', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(20000) });
+    const result = await response.json();
+    if (!response.ok) { const error = new Error(result.error || 'Draft could not be saved.'); error.status = response.status; throw error; }
+    return result;
+  }
+  function showDraftStatus(value) { draftStatus = value; const label = document.querySelector('#draftSaveStatus'); if (label) label.textContent = value; }
+  function flushDraft() {
+    if (!personalProgress() || savedReceipt || draftConflict) return draftQueue;
+    clearTimeout(draftTimer);
+    const snapshot = JSON.parse(JSON.stringify(currentDraft()));
+    const change = draftChange;
+    draftQueue = draftQueue.then(async () => {
+      if (draftConflict) return;
+      showDraftStatus('Saving your private draft…');
+      try {
+        const result = await progressRequest({ revision: draftRevision, draft: snapshot });
+        draftRevision = result.draft.revision; draftSaved = Math.max(draftSaved, change);
+        showDraftStatus(`Saved to your account · ${new Date(result.draft.updated_at).toLocaleTimeString()}. You can resume on another device.`);
+      } catch (error) { if (error.status === 409) draftConflict = true; showDraftStatus(error.message); }
+    });
+    return draftQueue;
+  }
+  function printLeadership() {
+    const existing = document.querySelector('#leadershipPrint'); if (existing) existing.remove();
+    const sheet = document.createElement('article'); sheet.id = 'leadershipPrint';
+    sheet.innerHTML = `<h1>Leadership Coherence Check</h1><p>${esc(session.name)}</p><p><strong>${esc(participantName)}</strong> · ${esc(participantInfo.district)} · ${esc(participantInfo.school)} · ${esc(participantInfo.role)} · ${esc(participantInfo.assessmentDate)}</p>${savedReceipt ? `<p>Submitted · Receipt ${esc(savedReceipt.id)}</p>` : '<p>Draft · Not yet submitted</p>'}${calibrationReview(calibrationAnswers, calibration.format, true)}`;
+    document.body.append(sheet); window.print();
+  }
   let adminSessions = [];
   let adminTab = "sessions";
   let selectedSlug = "";
@@ -125,7 +163,7 @@
     signout.hidden = false;
     signout.onclick = async () => {
       signout.disabled = true;
-      try { await portalRequest({ action: "logout" }); window.location.assign("/portal"); }
+      try { if (session?.type === "leadership" && personalProgress() && !savedReceipt) { await flushDraft(); if (draftChange > draftSaved) throw new Error(draftStatus); } await portalRequest({ action: "logout" }); window.location.assign("/portal"); }
       catch (error) { signout.disabled = false; const status = document.querySelector("#portalStatus") || main.appendChild(document.createElement("p")); status.id = "portalStatus"; status.className = "status-message"; status.setAttribute("role", "status"); status.textContent = error.message; }
     };
   }
@@ -233,7 +271,7 @@
       if (session.type === "benchmark" && session.benchmark !== 1) return renderComingSoon();
       if (session.type === "benchmark") { window.location.replace(`/benchmark-${session.benchmark}`); return; }
       if (authorized && session.type === "leadership") {
-        restoreDraft();
+        await restoreDraft();
         return renderLeadership();
       }
       renderAccess();
@@ -247,7 +285,7 @@
   function renderAccess() {
     const leadership = session.type === "leadership";
     const needsPassword = !authorized;
-    setView(`<a href="/assessments" class="back-link">← Back to overview</a>${notice()}<section class="entry-layout"><div class="entry-story"><p class="eyebrow">${leadership ? "Leadership Coherence Check" : "Wayman Academy of Arts · Grade 5"}</p><h1>${leadership ? "Your perspective.<br>Our next step forward." : `Science.<br>A little curiosity goes a long way.`}</h1><p class="entry-description">${leadership ? "Use your completed workshop guide to record the calibration, leadership ratings, conditions, and next steps from your in-person session." : "Take your time, read each question carefully, and choose the answer that makes the most sense to you."}</p><ul class="entry-details">${leadership ? `<li>${icon("target")}Eight sections · Discover, Design, Decode, Deploy</li><li>${icon("people")}Individual responses for a shared conversation</li><li>${icon("lock")}No individual account required</li>` : `<li>${icon("book")}Benchmark ${session.benchmark} · Week ${session.benchmark}</li><li>${icon("clock")}Work at your own pace</li><li>${icon("lock")}Use the student code your teacher gave you</li>`}</ul><p class="entry-quote">${leadership ? "“From strategy in our heads to strategy we can lead together.”" : "Every question is a chance to show what you know."}</p></div><div class="entry-form-area"><p class="eyebrow">${esc(session.organization)}</p><h2>${leadership ? "Welcome to your session." : "Before you begin."}</h2><p>${leadership ? `${esc(session.name)}<br>Enter the shared password from your facilitator to begin.` : "Enter your session password, student code, and teacher’s name. Your teacher can help if you’re missing anything."}</p><form id="accessForm">${needsPassword ? passwordField() : ""}${leadership ? "" : '<div class="field"><label for="studentCode">Student code</label><input id="studentCode" name="studentCode" placeholder="e.g. W5-001" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required></div><div class="field"><label for="teacherName">Teacher’s name</label><input id="teacherName" name="teacherName" placeholder="e.g. Ms. Rivera" maxlength="120" autocomplete="off" required></div>'}<button class="button full" type="submit">${leadership ? "Begin my reflection" : "Start my assessment"} <span aria-hidden="true">→</span></button><p class="status-message" id="accessStatus" role="status"></p></form><p class="form-note">${leadership ? "No names are collected. Avoid identifying details in your examples." : "Use your student code, rather than your full name."}</p></div></section>${leadership ? `<div class="section-label"><h2>A look at the eight sections</h2><span>Room for every perspective.</span></div><div class="dimension-grid">${dimensions.map((dimension, index) => `<div class="dimension-chip"><span>${String(index + 1).padStart(2, "0")}</span>${dimension.name}</div>`).join("")}</div>` : ""}`, leadership ? "Leadership Coherence Check" : `Benchmark ${session.benchmark}`, leadership ? "leadership" : "wayman");
+    setView(`<a href="/assessments" class="back-link">← Back to overview</a>${notice()}<section class="entry-layout"><div class="entry-story"><p class="eyebrow">${leadership ? "Leadership Coherence Check" : "Wayman Academy of Arts · Grade 5"}</p><h1>${leadership ? "Your perspective.<br>Our next step forward." : `Science.<br>A little curiosity goes a long way.`}</h1><p class="entry-description">${leadership ? "Use your completed workshop guide to record the calibration, leadership ratings, conditions, and next steps from your in-person session." : "Take your time, read each question carefully, and choose the answer that makes the most sense to you."}</p><ul class="entry-details">${leadership ? `<li>${icon("target")}Eight sections · Discover, Design, Decode, Deploy</li><li>${icon("people")}Individual responses for a shared conversation</li><li>${icon("lock")}Use your assigned portal account</li>` : `<li>${icon("book")}Benchmark ${session.benchmark} · Week ${session.benchmark}</li><li>${icon("clock")}Work at your own pace</li><li>${icon("lock")}Use the student code your teacher gave you</li>`}</ul><p class="entry-quote">${leadership ? "“From strategy in our heads to strategy we can lead together.”" : "Every question is a chance to show what you know."}</p></div><div class="entry-form-area"><p class="eyebrow">${esc(session.organization)}</p><h2>${leadership ? "Welcome to your session." : "Before you begin."}</h2><p>${leadership ? `${esc(session.name)}<br>Enter the shared password from your facilitator to begin.` : "Enter your session password, student code, and teacher’s name. Your teacher can help if you’re missing anything."}</p><form id="accessForm">${needsPassword ? passwordField() : ""}${leadership ? "" : '<div class="field"><label for="studentCode">Student code</label><input id="studentCode" name="studentCode" placeholder="e.g. W5-001" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" required></div><div class="field"><label for="teacherName">Teacher’s name</label><input id="teacherName" name="teacherName" placeholder="e.g. Ms. Rivera" maxlength="120" autocomplete="off" required></div>'}<button class="button full" type="submit">${leadership ? "Begin my reflection" : "Start my assessment"} <span aria-hidden="true">→</span></button><p class="status-message" id="accessStatus" role="status"></p></form><p class="form-note">${leadership ? "Participant information and written responses are visible to your facilitator." : "Use your student code, rather than your full name."}</p></div></section>${leadership ? `<div class="section-label"><h2>A look at the eight sections</h2><span>Room for every perspective.</span></div><div class="dimension-grid">${dimensions.map((dimension, index) => `<div class="dimension-chip"><span>${String(index + 1).padStart(2, "0")}</span>${dimension.name}</div>`).join("")}</div>` : ""}`, leadership ? "Leadership Coherence Check" : `Benchmark ${session.benchmark}`, leadership ? "leadership" : "wayman");
     bindPassword();
     document.querySelector("#accessForm").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -264,7 +302,7 @@
         const result = needsPassword ? await api("access", { session: session.slug, password: document.querySelector("#password").value }) : {mode, authorized: true};
         mode = result.mode;
         authorized = true;
-        if (leadership) { restoreDraft(); renderLeadership(); } else { await loadQuestions(); }
+        if (leadership) { await restoreDraft(); renderLeadership(); } else { await loadQuestions(); }
         focusMain();
       } catch (error) { status.textContent = error.message; button.disabled = false; }
     });
@@ -272,11 +310,28 @@
 
   function draftKey() { return `attenor-coherence-${calibration.format}-draft:${session.slug}`; }
   function saveDraft() {
-    try { sessionStorage.setItem(draftKey(), JSON.stringify({ version: 2, format: calibration.format, answers: calibrationAnswers, participantName, step, narrativeStep, submissionId })); } catch { /* Storage is optional. */ }
+    if (personalProgress()) {
+      if (savedReceipt) return;
+      draftChange++;
+      showDraftStatus('Changes waiting to save…');
+      clearTimeout(draftTimer); draftTimer = setTimeout(flushDraft, 750); return;
+    }
+    try { sessionStorage.setItem(draftKey(), JSON.stringify(currentDraft())); } catch { /* Storage is optional. */ }
   }
-  function restoreDraft() {
+  async function restoreDraft() {
+    let draft;
+    if (personalProgress()) {
+      const result = await progressRequest();
+      draftRevision = result.draft?.revision || 0;
+      draft = result.draft?.payload;
+      const submitted = result.submissions?.find(item => !draft || item.id === draft.submissionId);
+      if (submitted) {
+        draft = { ...submitted.payload, submissionId: submitted.id, step: 8, narrativeStep: 0 };
+        savedReceipt = { id: submitted.id, submittedAt: submitted.submittedAt };
+      }
+      draftStatus = savedReceipt ? 'Your submitted answers are available below.' : result.draft ? 'Private draft restored from your account.' : 'Your private draft will save to your account as you work.';
+    } else { try { draft = JSON.parse(sessionStorage.getItem(draftKey())); } catch { return; } }
     try {
-      const draft = JSON.parse(sessionStorage.getItem(draftKey()));
       if (draft?.version !== 2 || draft.format !== calibration.format || !draft.answers || typeof draft.answers !== "object") return;
       for (const f of dimensions.flatMap(section => section.fields)) {
         const value = draft.answers[f.id];
@@ -285,6 +340,8 @@
         } else if (typeof value === "string" && value.length <= 1000 && (!f.options || !value || f.options.includes(value))) calibrationAnswers[f.id] = value;
       }
       if (typeof draft.participantName === "string" && draft.participantName.length <= 120) participantName = draft.participantName;
+      if (draft.participantInfo) participantInfo = calibration.participantInfo(draft.participantInfo);
+      participantPage = !savedReceipt && draft.participantReady !== true;
       step = Number.isInteger(draft.step) && draft.step >= 0 && draft.step <= 8 ? draft.step : 0;
       narrativeStep = Number.isInteger(draft.narrativeStep) && draft.narrativeStep >= 0 && draft.narrativeStep <= 2 ? draft.narrativeStep : 0;
       if (/^[0-9a-f-]{36}$/i.test(draft.submissionId || "")) submissionId = draft.submissionId;
@@ -296,13 +353,34 @@
   }
   function leadershipFrame(content) {
     const completed = dimensions.filter((_, i) => sectionComplete(i)).length;
-    setView(`<div class="coherence-page">${notice()}<header class="coherence-heading"><div><p class="eyebrow">${esc(session.organization)} · Workshop results</p><h1>Leadership Coherence Check</h1></div><p>Record the ratings and conclusions from your in-person session.</p></header><div class="coherence-progress"><div class="progress-meta"><span>${step === 8 ? "Review your entries" : `Section ${String(step + 1).padStart(2, '0')} of 08`}</span><span>${completed} of 8 complete</span></div><div class="progress-track" role="progressbar" aria-label="Completed sections" aria-valuenow="${completed}" aria-valuemin="0" aria-valuemax="8"><div class="progress-fill" style="width:${completed / 8 * 100}%"></div></div></div><div class="coherence-layout">${stepNav()}<section class="question-panel coherence-sheet">${content}</section></div><p class="coherence-draft-note">Draft saved in this tab. Your participant name is visible to the facilitator. Use roles for action owners.</p></div>`, "Your calibration", "leadership");
+    setView(`<div class="coherence-page">${notice()}<header class="coherence-heading"><div><p class="eyebrow">${esc(session.organization)} · Workshop results</p><h1>Leadership Coherence Check</h1></div><p>Record the ratings and conclusions from your in-person session.</p></header><div class="coherence-progress"><div class="progress-meta"><span>${step === 8 ? "Review your entries" : `Section ${String(step + 1).padStart(2, '0')} of 08`}</span><span>${completed} of 8 complete</span></div><div class="progress-track" role="progressbar" aria-label="Completed sections" aria-valuenow="${completed}" aria-valuemin="0" aria-valuemax="8"><div class="progress-fill" style="width:${completed / 8 * 100}%"></div></div></div><div class="coherence-layout">${stepNav()}<section class="question-panel coherence-sheet">${content}</section></div><p class="coherence-draft-note" id="draftSaveStatus" role="status">${esc(draftStatus)}</p><button class="text-link" id="saveDraftNow" type="button" ${!personalProgress() || savedReceipt ? 'hidden' : ''}>Save draft now</button></div>`, "Your calibration", "leadership");
+    document.querySelector('#saveDraftNow')?.addEventListener('click', flushDraft);
     document.querySelectorAll("[data-step]").forEach(button => button.addEventListener("click", () => { step = Number(button.dataset.step); saveDraft(); renderLeadership(); focusMain(); }));
   }
+  function renderParticipantInfo() {
+    setView(`<div class="coherence-page">${notice()}<header class="coherence-heading"><div><p class="eyebrow">${esc(session.organization)}</p><h1>Leadership Coherence Check</h1><p>Before you begin · Participant information</p></div></header><section class="question-panel coherence-sheet"><form id="participantForm" novalidate><section class="coherence-cover"><img src="/assets/ronetta-wards-headshot.jpg" alt="Dr. Ronetta Wards"><div><p class="eyebrow">Attenor Collaborative</p><h3>Discover · Design · Decode · Deploy</h3><p>Reflect independently, calibrate with your team, and record the evidence and commitments that will guide your next steps.</p></div></section><fieldset class="participant-info"><legend>Participant information</legend><div class="coherence-prompt-grid"><div class="field"><label for="participantName">Participant name</label><input id="participantName" name="participantName" value="${esc(participantName)}" maxlength="120" autocomplete="name" required></div>${[['district', 'District'], ['school', 'School'], ['role', 'Role / title'], ['assessmentDate', 'Assessment date']].map(([key,label]) => `<div class="field"><label for="participant-${key}">${label}</label><input id="participant-${key}" name="participant-${key}" type="${key === 'assessmentDate' ? 'date' : 'text'}" value="${esc(participantInfo[key])}" maxlength="160" ${['district','school','assessmentDate'].includes(key) ? 'required' : ''}></div>`).join('')}</div><p class="muted">Your participant information and written answers are visible to your facilitator.</p></fieldset><p id="participantStatus" class="status-message" role="alert"></p><button class="button" type="submit">${step === 8 ? 'Return to my review' : 'Continue to Calibration Check'} →</button></form></section><p id="draftSaveStatus" class="coherence-draft-note" role="status">${esc(draftStatus)}</p><button id="saveDraftNow" class="text-link" type="button" ${!personalProgress() ? 'hidden' : ''}>Save draft now</button></div>`, 'Your calibration', 'leadership');
+    document.querySelector('#saveDraftNow').addEventListener('click', flushDraft);
+    const form = document.querySelector('#participantForm');
+    form.addEventListener('input', event => {
+      if (event.target.name === 'participantName') participantName = event.target.value;
+      else if (event.target.name.startsWith('participant-')) participantInfo[event.target.name.slice(12)] = event.target.value;
+      else return;
+      saveDraft();
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const status = document.querySelector('#participantStatus');
+      if (!participantName.trim()) { status.textContent = 'Enter your participant name.'; form.querySelector('#participantName').focus(); return; }
+      if (['district', 'school', 'assessmentDate'].some(key => !participantInfo[key].trim())) { status.textContent = 'Enter your district, school, and assessment date before continuing.'; return; }
+      try { participantInfo = calibration.participantInfo(participantInfo); } catch (error) { status.textContent = error.message; return; }
+      participantPage = false; saveDraft(); renderLeadership(); focusMain();
+    });
+  }
   function renderLeadership() {
-    if (step === 8) return renderLeadershipReview();
+    if (participantPage && !savedReceipt) return renderParticipantInfo();
+    if (step === 8 || savedReceipt) return renderLeadershipReview();
     const section = dimensions[step];
-    leadershipFrame(`<header class="coherence-section-heading"><p class="eyebrow">${section.stage}</p><h2>${section.title}</h2><p class="question-description">${section.intro}</p></header><form id="reflectionForm" novalidate>${step === 0 ? `<div class="field"><label for="participantName">Participant name</label><input id="participantName" name="participantName" value="${esc(participantName)}" maxlength="120" autocomplete="name" required><small>Matches your paper check. Visible only in the facilitator’s individual response view.</small></div>` : ""}${window.CoherenceUI.renderSection(step, calibrationAnswers, calibration, esc)}<div class="coherence-actions"><p class="status-message" id="reflectionStatus" role="alert"></p><div class="assessment-actions"><button type="button" class="button secondary" id="previousDimension" ${step === 0 ? 'disabled' : ''}>Back</button><button class="button" type="submit">${step === 7 ? 'Review my entries' : 'Next section'}</button></div></div></form>`);
+    leadershipFrame(`<header class="coherence-section-heading"><p class="eyebrow">${section.stage}</p><h2>${section.title}</h2><p class="question-description">${section.intro}</p></header><form id="reflectionForm" novalidate>${window.CoherenceUI.renderSection(step, calibrationAnswers, calibration, esc)}<div class="coherence-actions"><p class="status-message" id="reflectionStatus" role="alert"></p><div class="assessment-actions"><button type="button" class="button secondary" id="previousDimension">Back</button><button class="button" type="submit">${step === 7 ? 'Review my entries' : 'Next section'}</button></div></div></form>`);
     const form = document.querySelector('#reflectionForm');
     const narrativeTabs = [...form.querySelectorAll('[data-narrative-tab]')];
     function activateNarrative(index, focus = false) {
@@ -326,16 +404,16 @@
     });
     if (step === 3) activateNarrative(narrativeStep);
     form.addEventListener('input', event => {
+      if (event.target.name.startsWith('participant-')) { participantInfo[event.target.name.slice(12)] = event.target.value; saveDraft(); return; }
       if (event.target.name === 'participantName') { participantName = event.target.value; saveDraft(); return; }
       if (!Object.hasOwn(calibrationAnswers, event.target.name)) return;
       calibrationAnswers[event.target.name] = event.target.type === 'checkbox' ? [...form.querySelectorAll(`input[name="${event.target.name}"]:checked`)].map(input => input.value) : event.target.value; saveDraft();
       if (event.target.name === 'alignment') { const output = form.querySelector('[data-alignment-output]'); if (output) output.textContent = `${event.target.value} / 5 · ${calibration.alignmentLabels[Number(event.target.value) - 1]}`; }
     });
     document.querySelectorAll('[data-clear]').forEach(button => button.addEventListener('click', () => { calibrationAnswers[button.dataset.clear] = dimensions[step].fields.find(field => field.id === button.dataset.clear)?.multiple ? [] : ''; saveDraft(); renderLeadership(); }));
-    document.querySelector('#previousDimension').addEventListener('click', () => { step--; saveDraft(); renderLeadership(); focusMain(); });
+    document.querySelector('#previousDimension').addEventListener('click', () => { if (step === 0) participantPage = true; else step--; saveDraft(); renderLeadership(); focusMain(); });
     form.addEventListener('submit', event => {
       event.preventDefault();
-      if (step === 0 && !participantName.trim()) { document.querySelector("#reflectionStatus").textContent = "Enter the participant name shown on your paper check."; form.querySelector("#participantName").focus(); return; }
       const issues = calibration.errors(calibrationAnswers, step);
       form.querySelectorAll('[aria-invalid]').forEach(input => input.removeAttribute('aria-invalid'));
       if (issues.length) {
@@ -353,13 +431,21 @@
   }
   function renderLeadershipReview() {
     const incomplete = dimensions.findIndex((_, index) => !sectionComplete(index));
-    leadershipFrame(`<p class="eyebrow">One last look</p><h2>Review your calibration.</h2><p class="question-description">Check the ratings and conclusions recorded from your completed workshop before submitting.</p><p><strong>Participant:</strong> ${esc(participantName || "Name needed")}</p>${dimensions.map((section, index) => `<div class="calibration-review-heading"><strong>${esc(section.name)}</strong><span>${sectionComplete(index) ? 'Complete' : 'Needs attention'}</span><button class="text-link" type="button" data-edit="${index}">Edit<span class="sr-only"> ${esc(section.name)}</span></button></div>`).join('')}${calibrationReview(calibrationAnswers)}<p class="status-message" id="submitStatus" role="status"></p><div class="assessment-actions"><button class="button secondary" id="backToReflection" type="button">Back</button><button class="button" id="submitReflection" type="button">${incomplete >= 0 ? 'Finish my calibration' : 'Submit my calibration'}</button></div>`);
+    leadershipFrame(`<p class="eyebrow">One last look</p><h2>Review your calibration.</h2><p class="question-description">Check the ratings and conclusions recorded from your completed workshop before submitting.</p><p><strong>Participant:</strong> ${esc(participantName || "Name needed")}</p><p>${esc(participantInfo.district)} · ${esc(participantInfo.school)} · ${esc(participantInfo.role)} · ${esc(participantInfo.assessmentDate)}</p><button class="text-link" id="editParticipantInfo" type="button" ${savedReceipt ? 'hidden' : ''}>Edit participant information</button>${dimensions.map((section, index) => `<div class="calibration-review-heading"><strong>${esc(section.name)}</strong><span>${sectionComplete(index) ? 'Complete' : 'Needs attention'}</span><button class="text-link" type="button" data-edit="${index}">Edit<span class="sr-only"> ${esc(section.name)}</span></button></div>`).join('')}${calibrationReview(calibrationAnswers)}<button class="button secondary" id="printLeadership" type="button">Print / Save as PDF</button><p class="status-message" id="submitStatus" role="status"></p><div class="assessment-actions"><button class="button secondary" id="backToReflection" type="button">Back</button><button class="button" id="submitReflection" type="button">${incomplete >= 0 ? 'Finish my calibration' : 'Submit my calibration'}</button></div>`);
+    document.querySelector('#editParticipantInfo').onclick = () => { participantPage = true; saveDraft(); renderLeadership(); };
+    document.querySelector('#printLeadership').onclick = printLeadership;
+    if (savedReceipt) {
+      document.querySelector('#submitReflection').hidden = true;
+      document.querySelector('#backToReflection').hidden = true;
+      document.querySelectorAll('[data-edit], [data-step]').forEach(button => { button.disabled = true; });
+      document.querySelector('#submitStatus').textContent = `Submitted ${new Date(savedReceipt.submittedAt).toLocaleString()} · Receipt ${savedReceipt.id}`;
+    }
     document.querySelectorAll('[data-edit]').forEach(button => button.addEventListener('click', () => { step = Number(button.dataset.edit); saveDraft(); renderLeadership(); focusMain(); }));
     document.querySelector('#backToReflection').addEventListener('click', () => { step = 7; saveDraft(); renderLeadership(); focusMain(); });
     document.querySelector('#submitReflection').addEventListener('click', async event => {
       if (incomplete >= 0) { step = incomplete; renderLeadership(); focusMain(); return; }
-      if (!participantName.trim()) { step = 0; renderLeadership(); document.querySelector("#participantName")?.focus(); return; }
-      await submitResponse(event.currentTarget, { version: 2, format: calibration.format, participantName: participantName.trim(), answers: calibrationAnswers });
+      if (!participantName.trim() || ['district', 'school', 'assessmentDate'].some(key => !participantInfo[key])) { participantPage = true; renderLeadership(); document.querySelector("#participantName")?.focus(); return; }
+      await submitResponse(event.currentTarget, { version: 2, format: calibration.format, participantName: participantName.trim(), participantInfo, answers: calibrationAnswers });
     });
   }
 
@@ -397,11 +483,12 @@
     const status = document.querySelector("#submitStatus");
     status.textContent = "Submitting your response. Please keep this page open…";
     try {
+      if (session.type === "leadership") { await flushDraft(); if (draftConflict) throw new Error(draftStatus); }
       const result = await api("submit", { session: session.slug, submissionId, ...payload });
       mode = result.mode;
       if (session.type === "leadership") { try { sessionStorage.removeItem(draftKey()); } catch { /* Storage is optional. */ } }
       submitting = false;
-      renderConfirmation(result.receipt);
+      if (session.type === "leadership") { savedReceipt = result.receipt; step = 8; renderLeadershipReview(); } else renderConfirmation(result.receipt);
       focusMain();
     } catch (error) {
       submitting = false;
@@ -447,7 +534,7 @@
   function bindAdmin() {
     document.querySelector("#adminLogout").addEventListener("click", async (event) => {
       event.currentTarget.disabled = true;
-      try { await portalRequest({ action: "logout" }); adminSessions = []; window.location.assign("/portal"); }
+      try { if (session?.type === "leadership" && personalProgress() && !savedReceipt) { await flushDraft(); if (draftChange > draftSaved) throw new Error(draftStatus); } await portalRequest({ action: "logout" }); adminSessions = []; window.location.assign("/portal"); }
       catch (error) { document.querySelector("#adminStatus").textContent = error.message; event.currentTarget.disabled = false; }
     });
     document.querySelectorAll("[data-tab]").forEach((button) => {
@@ -562,7 +649,7 @@
   }
   function reflectionKey(reflection, index) { return reflection.responseId || `calibration-${index + 1}`; }
   function responseSelection(selected) {
-    const reflections = selected?.analytics?.reflections || [];
+    const reflections = (selected?.analytics?.reflections || []).filter(entry => Object.entries(responseFilters).every(([key, value]) => !value || String(key === 'participantName' ? entry.participantName || '' : entry.participantInfo?.[key] || '').toLowerCase().includes(value.toLowerCase())));
     let index = reflections.findIndex((reflection, i) => reflectionKey(reflection, i) === responseSelections.get(selected.slug));
     if (index < 0 && reflections.length) index = 0;
     const reflection = reflections[index] || null;
@@ -586,7 +673,7 @@
     if (details) {
       const date = reflection?.submittedAt ? new Date(reflection.submittedAt) : null;
       const submitted = date && Number.isFinite(date.getTime()) ? ` · Submitted ${date.toLocaleString()}` : "";
-      details.textContent = reflection ? `${reflection.participantName || "Name not recorded"}${submitted}. Each section remains open while you review it.` : `${selected.responseCount || 0} responses received. Saved version 2 calibrations appear here as workshop entries arrive.`;
+      details.textContent = reflection ? `${reflection.participantName || "Name not recorded"} · ${reflection.participantInfo?.district || "District not recorded"} · ${reflection.participantInfo?.school || "School not recorded"}${submitted}. Each section remains open while you review it.` : `${selected.responseCount || 0} responses received. Saved version 2 calibrations appear here as workshop entries arrive.`;
     }
     const answerSignature = JSON.stringify([selected.slug, reflection?.responseId, reflection?.format, reflection?.participantName, reflection?.answers]);
     const answerRoot = document.querySelector("#individualAnswerContent");
@@ -607,13 +694,14 @@
     const selected = sessions.find(item => item.slug === selectedSlug) || sessions[0];
     selectedSlug = selected?.slug || "";
     individualSignatures = { answers: "", charts: "", options: "" };
-    setView(`${adminHeading()}<section id="responsesPanel" role="tabpanel" aria-labelledby="responsesTab"><div class="admin-toolbar individual-response-toolbar"><div class="field session-picker"><label for="responseSessionPicker">Leadership session</label><select id="responseSessionPicker">${sessions.map(item => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? 'selected' : ''}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><div class="field session-picker"><label for="calibrationPicker">Viewing calibration</label><select id="calibrationPicker"></select></div><span class="connection-state" id="refreshState">Saved responses · refreshes every 10 seconds</span></div>${selected ? '<div class="individual-response-heading"><h2 id="individualResponseTitle">Individual calibrations</h2><p id="individualResponseDetails"></p><a class="text-link response-answer-jump" href="#individualAnswerContent">Jump to written answers</a></div><div id="individualCharts" class="individual-charts" aria-label="Selected calibration charts"></div><div id="individualAnswerContent" class="individual-answer-content" tabindex="-1" aria-label="Full written calibration answers"></div>' : '<p class="empty-state">Create a leadership session to review individual calibrations.</p>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Individual responses", "facilitator");
+    setView(`${adminHeading()}<section id="responsesPanel" role="tabpanel" aria-labelledby="responsesTab"><div class="admin-toolbar individual-response-toolbar"><div class="field session-picker"><label for="responseSessionPicker">Leadership session</label><select id="responseSessionPicker">${sessions.map(item => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? 'selected' : ''}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><div class="field session-picker"><label for="calibrationPicker">Viewing calibration</label><select id="calibrationPicker"></select></div><span class="connection-state" id="refreshState">Saved responses · refreshes every 10 seconds</span></div><div class="tutoring-filters">${[['participantName','Participant name'], ['district','District'], ['school','School']].map(([key,label]) => `<div class="field"><label for="filter-${key}">${label}</label><input id="filter-${key}" type="search" data-response-filter="${key}" value="${esc(responseFilters[key])}"></div>`).join('')}</div>${selected ? '<div class="individual-response-heading"><h2 id="individualResponseTitle">Individual calibrations</h2><p id="individualResponseDetails"></p><a class="text-link response-answer-jump" href="#individualAnswerContent">Jump to written answers</a></div><div id="individualCharts" class="individual-charts" aria-label="Selected calibration charts"></div><div id="individualAnswerContent" class="individual-answer-content" tabindex="-1" aria-label="Full written calibration answers"></div>' : '<p class="empty-state">Create a leadership session to review individual calibrations.</p>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Individual responses", "facilitator");
     bindAdmin();
     document.querySelector("#responseSessionPicker").addEventListener("change", event => { selectedSlug = event.currentTarget.value; renderIndividualResponses(); });
     document.querySelector("#calibrationPicker").addEventListener("change", event => {
       responseSelections.set(selectedSlug, event.currentTarget.value);
       refreshIndividualContent(adminSessions.find(item => item.slug === selectedSlug));
     });
+    document.querySelectorAll('[data-response-filter]').forEach(input => input.addEventListener('input', () => { responseFilters[input.dataset.responseFilter] = input.value; refreshIndividualContent(selected, true); }));
     refreshIndividualContent(selected, true);
   }
   function startAdminRefresh() {
@@ -643,7 +731,7 @@
   }
 
   window.addEventListener("beforeunload", (event) => {
-    if (submitting || (session?.type === "benchmark" && questions.length && Object.keys(answers).length && !document.querySelector(".confirmation"))) { event.preventDefault(); event.returnValue = ""; }
+    if ((session?.type === 'leadership' && personalProgress() && !savedReceipt && draftChange > draftSaved) || submitting || (session?.type === "benchmark" && questions.length && Object.keys(answers).length && !document.querySelector(".confirmation"))) { event.preventDefault(); event.returnValue = ""; }
   });
   document.addEventListener("click", (event) => {
     if (submitting) { event.preventDefault(); event.stopImmediatePropagation(); }

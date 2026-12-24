@@ -366,3 +366,12 @@ The protected Path to a B web brief and its two-page PDF use Dr. Wards' supplied
 65 + 52 + 57 + 46 + 48 + 62 = 330 (55%), with +125 total points, a 270-point C floor, and +56 from
 Math. Historical D labels retain their prior-scale context. `scripts/build-wayman-brief.py` rebuilds
 the PDF with ReportLab; it requires ReportLab and optionally macOS Georgia fonts.
+
+### December 18 meeting updates — preview review
+
+See [the December 24 sprint review](docs/december-18-review.md) for included changes,
+review paths, database/auth setup, verification, remaining dependencies, and questions for Dr. Wards.
+Participant information is a separate first page before Calibration Check. Personal drafts save to
+`portal_leadership_drafts`; final answers and participant details save together to
+`portal_assessment_responses`. Shared leadership logins do not have private server drafts.
+This revision is for `test-production` review; main release remains pending approval.

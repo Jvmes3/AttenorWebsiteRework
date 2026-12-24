@@ -217,4 +217,8 @@ async function listResponses(sessionId) {
   return rows.map(toResponse);
 }
 
-module.exports = { available, environment, listSessions, getSession, createSession, ensureSession, saveResponse, listResponses, AssessmentStoreError };
+async function ownResponses(sessionId, ownerId) {
+  const rows = await request(queryPath(RESPONSE_TABLE, { session_id: `eq.${textValue(sessionId, 'session ID', 100)}`, 'payload->>ownerId': `eq.${textValue(ownerId, 'owner ID', 80)}`, type: 'eq.leadership', select: RESPONSE_FIELDS, order: 'submitted_at.desc', limit: '100' }));
+  return rows.map(toResponse);
+}
+module.exports = { request, ownResponses, available, environment, listSessions, getSession, createSession, ensureSession, saveResponse, listResponses, AssessmentStoreError };

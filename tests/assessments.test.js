@@ -346,7 +346,7 @@ test('post-workshop submission saves only tracked ratings for sections one to th
   const fixture = durableStore(context);
   const cookie = await participant();
   const answers = trackerAnswers();
-  const body = { session: 'leadership-demo', submissionId: randomUUID(), version: 2, format: coherenceV2.format, answers: { ...answers, northStar: 'Old draft content', mirrorEvidence0: 'Old draft content', conditionEvidence0: 'Old draft content' } };
+  const body = { session: 'leadership-demo', submissionId: randomUUID(), version: 2, format: coherenceV2.format, answers: { ...answers, northStar: '', mirrorEvidence0: 'Old draft content', conditionEvidence0: 'Old draft content' } };
   const saved = await call(api.submit, { method: 'POST', cookie, body });
   assert.equal(saved.statusCode, 200);
   assert.deepEqual(fixture.responses[0].payload, { version: 2, format: coherenceV2.format, answers });

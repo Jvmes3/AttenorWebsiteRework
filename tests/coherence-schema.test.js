@@ -4,12 +4,13 @@ const coherence = require('../assets/coherence-v2');
 function complete(sections = coherence.sections) {
   return Object.fromEntries(sections.flatMap(section => section.fields.map(field => [field.id, field.multiple ? (field.optional ? [] : [field.options[0]]) : field.optional ? '' : field.options ? field.options[0] : 'Transferred from the in-person workshop.'])));
 }
-test('post-workshop tracker captures only calibration and bubble ratings in sections one to three', () => {
-  assert.deepEqual(coherence.sections[0].fields.map(field => field.id), ['alignment']);
+test('post-workshop tracker captures written Discover responses and calibration ratings in sections one to three', () => {
+  assert.ok(coherence.sections[0].fields.some(field => field.id === 'alignment'));
+  assert.ok(coherence.sections[0].fields.some(field => field.id === 'northStar' && field.optional));
   assert.deepEqual(coherence.sections[1].fields.map(field => field.id), ['mirror0', 'mirror1', 'mirror2', 'mirror3', 'mirror4']);
   assert.deepEqual(coherence.sections[2].fields.map(field => field.id), Array.from({ length: 8 }, (_, index) => `condition${index}`));
   const answers = coherence.normalize({ ...complete(), northStar: 'Previously entered strategy', mirrorEvidence0: 'Old evidence', conditionEvidence0: 'Old evidence' });
-  assert.equal(Object.hasOwn(answers, 'northStar'), false);
+  assert.equal(answers.northStar, 'Previously entered strategy');
   assert.equal(Object.hasOwn(answers, 'mirrorEvidence0'), false);
   assert.equal(Object.hasOwn(answers, 'conditionEvidence0'), false);
 });

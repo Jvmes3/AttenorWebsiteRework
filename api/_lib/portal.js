@@ -53,11 +53,12 @@ function limitAttempts(request) {
 async function handler(request, response) {
   try {
     if (isWaymanHost(request)) throw new PortalError(404, "This page is not part of the Wayman benchmark site.");
+    if (request.method === 'GET' && request.query?.oauthCallback === '1') return require('./portal-oauth').callback(request, response);
     if (request.method === "GET") {
       const identity = await currentPortal(request);
       const retiredStudent = !identity && String(request.headers?.cookie || "").split(";").some((entry) => entry.trim().startsWith("attenor_portal_student="));
       if (retiredStudent) response.setHeader("Set-Cookie", clearStudentCookie(request));
-      return sendJson(response, 200, identity || { authenticated: false, role: null, profile: null, waymanEntry: retiredStudent, mode: previewEnabled() ? "preview" : "connected" });
+      return sendJson(response, 200, identity || { authenticated: false, role: null, profile: null, oauthProviders: require('./portal-oauth').providers(), waymanEntry: retiredStudent, mode: previewEnabled() ? "preview" : "connected" });
     }
     if (request.method !== "POST") { response.setHeader("Allow", "GET, POST"); throw new PortalError(405, "Method not allowed."); }
     checkOrigin(request);
@@ -68,6 +69,10 @@ async function handler(request, response) {
     if (body.action === "logout") {
       response.setHeader("Set-Cookie", [auth.cookie(request, auth.cookieName(), "", 0), clientAccess.cookie(request, "", 0), require("./http").sessionCookie("", 0), clearStudentCookie(request)]);
       return sendJson(response, 200, { authenticated: false, role: null, profile: null });
+    }
+    if (body.action === 'oauth') {
+      limitAttempts(request);
+      return sendJson(response, 200, { url: await require('./portal-oauth').start(request, response, body.provider) });
     }
     if (["signup", "signin", "profile"].includes(body.action)) throw new PortalError(410, "Student accounts and avatars are no longer used. Open the Wayman benchmark page instead.");
     if (!["facilitator", "login"].includes(body.action)) throw new PortalError(400, "Enter your account and password to continue.");
@@ -87,4 +92,4 @@ async function handler(request, response) {
     return sendJson(response, error.status || 503, { error: error.status ? error.message : "Portal access is temporarily unavailable. Please try again." });
   }
 }
-module.exports = { handler, currentPortal, requireRole, requireStudent };
+module.exports = { handler, currentPortal, requireRole, requireStudent, checkOrigin };

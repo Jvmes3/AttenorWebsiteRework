@@ -76,10 +76,11 @@
   // The online check records the workshop results. Keep the original full guide
   // separately so existing saved responses retain their original meaning.
   const sections = [
-    { ...legacySections[0], name: 'Calibration check', intro: 'Record the calibration from your completed in-person session.', fields: [
-      field('alignment', 'After everyone shares, how aligned were our answers?', alignment)
+    { ...legacySections[0], name: 'Calibration Check', intro: 'Record the calibration from your completed in-person session.', fields: [
+      field('alignment', 'After everyone shares, how aligned were our answers?', alignment),
+      ...legacySections[0].fields.filter(f => !f.options).map(f => ({ ...f, optional: true }))
     ] },
-    { ...legacySections[1], intro: 'Transfer the five leadership ratings from your completed guide.', fields:
+    { ...legacySections[1], name: 'Leadership Mirror', intro: 'Transfer the five leadership ratings from your completed guide.', fields:
       mirror.map(([name, statement], i) => field(`mirror${i}`, `${name} — ${statement}`, ['1', '2', '3', '4', '5']))
     },
     { ...legacySections[2], intro: 'Record Clear or Needs Work for each enabling condition from your workshop.', fields:
@@ -124,6 +125,17 @@
   }
   function normalize(input) { return normalizeFor(input, sections); }
   function normalizeLegacy(input) { return normalizeFor(input, legacySections); }
+  function participantInfo(input = {}) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Check participant information.');
+    const result = {};
+    for (const key of ['district', 'school', 'role', 'assessmentDate']) {
+      const value = input[key] ?? '';
+      if (typeof value !== 'string' || value.length > 160) throw new Error('Check participant information.');
+      result[key] = value.trim();
+    }
+    if (result.assessmentDate && (!/^\d{4}-\d{2}-\d{2}$/.test(result.assessmentDate) || !Number.isFinite(Date.parse(result.assessmentDate + 'T12:00:00Z')) || new Date(result.assessmentDate + 'T12:00:00Z').toISOString().slice(0, 10) !== result.assessmentDate)) throw new Error('Enter a valid assessment date.');
+    return result;
+  }
   function validatePayload(payload) {
     if (payload?.version !== 2 || (payload.format !== undefined && payload.format !== format)) throw new Error('This calibration format is not supported. Please refresh the check.');
     if (payload.participantName !== undefined && (typeof payload.participantName !== 'string' || !payload.participantName.trim() || payload.participantName.trim().length > 120)) throw new Error('Enter a participant name of 1–120 characters.');
@@ -131,7 +143,8 @@
       ? { version: 2, format, answers: normalize(payload.answers) }
       : { version: 2, answers: normalizeLegacy(payload.answers) };
     if (payload.participantName !== undefined) normalized.participantName = payload.participantName.trim();
+    if (payload.participantInfo !== undefined) normalized.participantInfo = participantInfo(payload.participantInfo);
     return normalized;
   }
-  return { version: 2, format, sections, legacySections, conditions, mirror, summaryDimensions, alignment, alignmentLabels, legacyAlignment, summary, errors, normalize, normalizeLegacy, validatePayload };
+  return { participantInfo, version: 2, format, sections, legacySections, conditions, mirror, summaryDimensions, alignment, alignmentLabels, legacyAlignment, summary, errors, normalize, normalizeLegacy, validatePayload };
 });

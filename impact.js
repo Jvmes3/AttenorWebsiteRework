@@ -27,6 +27,7 @@ function documentUrl(item, mode = "view") {
 }
 
 function openDocument(item, shouldScroll = true) {
+  document.querySelector('#tutoringImpact').hidden = true;
   selectedDocument = item;
   selectedZoom = 1;
   viewerTitle.textContent = item.title;
@@ -63,7 +64,6 @@ function renderDocuments(documents) {
     empty.className = "empty-state";
     empty.textContent = "No documents have been assigned to this account yet.";
     documentGrid.append(empty);
-    return;
   }
 
   documents.forEach((item) => {
@@ -85,7 +85,20 @@ function renderDocuments(documents) {
     button.addEventListener("click", () => openDocument(item));
   });
 
-  openDocument(documents[0], false);
+  const wayman = /^Wayman Academy of (?:the )?Arts$/i.test(accountName.textContent) || /^(wayman|user1)$/i.test(selectedDocumentAccount);
+  if (portalIdentity?.permissions?.tutoring && wayman) {
+    const card = documentGrid.appendChild(document.createElement('article'));
+    card.className = 'document-card'; card.dataset.documentId = 'tutoring-impact';
+    card.innerHTML = '<p class="resource-type">Student progress</p><h2>Tutoring Impact</h2><p>Enrollment, assessment progress, attendance, and performance from the saved tutoring roster.</p><button class="download-link document-open-button" type="button">Open dashboard</button>';
+    card.querySelector('button').onclick = async () => {
+      selectedDocument = null; documentViewer.hidden = true; documentFrame.src = 'about:blank';
+      document.querySelectorAll('.document-card').forEach(c => c.classList.toggle('is-selected', c === card));
+      const root = document.querySelector('#tutoringImpact'); root.hidden = false;
+      await window.TutoringView.mount(root, { summaryOnly: true });
+      root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  }
+  if (documents.length) openDocument(documents[0], false);
 }
 
 async function loadAccount(username = "") {
@@ -93,6 +106,8 @@ async function loadAccount(username = "") {
   selectedDocument = null;
   selectedDocumentAccount = "";
   documentViewer.hidden = true;
+  document.querySelector('#tutoringImpact').hidden = true;
+  document.querySelector('#tutoringImpact').replaceChildren();
   impactAccountPickerWrap.hidden = true;
   impactToolbar.hidden = true;
   documentFrame.src = "about:blank";

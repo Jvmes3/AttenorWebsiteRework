@@ -29,6 +29,7 @@ function studentDetails(body) {
   const teacherName = typeof body.teacherName === "string" ? body.teacherName.trim() : "";
   if (!/^\d{1,40}$/.test(studentNumber)) throw new WaymanError(400, "Enter the student number your teacher assigned you, using numbers only.");
   if (!teacherName || teacherName.length > 120) throw new WaymanError(400, "Enter your teacher’s name.");
+  if (process.env.WAYMAN_GRADE5_IDS_REQUIRED === '1' && !/^5\d{1,39}$/.test(studentNumber)) throw new WaymanError(400, 'Science benchmarks are for Grade 5. Use your assigned student ID beginning with 5.');
   return { studentNumber, teacherName };
 }
 function questionConnection() {

@@ -9,7 +9,13 @@ function scope() {
   return { environment: process.env.VERCEL_ENV === 'production' ? 'production' : 'test', organization: 'wayman', school_year: year };
 }
 async function storage(options = {}, revision) {
-  const config = getSupabaseConfig();
+  let config = getSupabaseConfig();
+  if (process.env.WAYMAN_TUTORING_STORAGE === 'ethan') {
+    const scoped = require('./wayman-supabase').connectionEnv();
+    const key = scoped.secretKeys?.default;
+    if (!key || !scoped.url) throw new TutoringError(503, 'Ethan’s tutoring database connection is not configured.');
+    config = { ok: true, url: scoped.url, headers: { apikey: key, ...(!key.startsWith('sb_secret_') ? { Authorization: `Bearer ${key}` } : {}) } };
+  }
   if (!config.ok) throw new TutoringError(503, 'Tutoring storage is not connected. Your changes have not been saved.');
   const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(scope()).map(([k, v]) => [k, `eq.${v}`])), select: 'data,revision,updated_at,updated_by', ...(revision === undefined ? {} : { revision: `eq.${revision}` }) });
   let result;
@@ -44,12 +50,14 @@ async function handler(request, response) {
       const enrollment = data.enrollments.find(item => item.id === body.enrollmentId);
       const updated = new Date().toISOString();
       const actor = identity.role === 'facilitator' ? 'Administrator' : identity.profile.displayName;
-      enrollment.updatedAt = updated; enrollment.updatedBy = actor;
+      if (enrollment) { enrollment.updatedAt = updated; enrollment.updatedBy = actor; }
       const saved = await storage({ method: 'PATCH', body: JSON.stringify({ data, revision: row.revision + 1, updated_at: updated, updated_by: actor }) }, row.revision);
       if (!saved) throw new TutoringError(409, 'A colleague saved an update first. Refresh the roster before saving; your entered changes remain open.');
       row = saved;
     }
-    return sendJson(response, 200, { ...row, schoolYear: scope().school_year, environment: scope().environment, role });
+    // Only pseudonymous student fields leave the server, including for staff.
+    const data = { ...row.data, students: row.data.students.map(s => ({ id: s.id, studentNumber: s.studentNumber || s.id, grade: s.grade, ...(s.gender ? { gender: s.gender } : {}) })) };
+    return sendJson(response, 200, { ...row, data, schoolYear: scope().school_year, environment: scope().environment, role });
   } catch (error) {
     if (!error.status) console.error('Tutoring request failed', error.name);
     return sendJson(response, error.status || 503, { error: error.status ? error.message : 'Tutoring is temporarily unavailable. Your changes have not been confirmed saved.' });
