@@ -26,13 +26,15 @@ function clients() {
   const ids = new Set(), usernames = new Set();
   return values.map(value => {
     if (!value || typeof value !== "object" || !SLUG.test(value.id || "") || typeof value.username !== "string" || !/^[a-z0-9][a-z0-9._-]{0,79}$/i.test(value.username) || /^(admin|facilitator)$/i.test(value.username) || typeof value.displayName !== "string" || !value.displayName.trim() || value.displayName.length > 160 || typeof value.organization !== "string" || !value.organization.trim() || value.organization.length > 160 || !/^scrypt\$[^$]+\$[A-Za-z0-9_-]+$/.test(value.passwordHash || "") || !Array.isArray(value.services) || !value.services.length || value.services.some(service => !SERVICES.has(service)) || new Set(value.services).size !== value.services.length || !Array.isArray(value.sessionSlugs) || value.sessionSlugs.length > 500 || value.sessionSlugs.some(slug => typeof slug !== "string" || !SLUG.test(slug)) || new Set(value.sessionSlugs).size !== value.sessionSlugs.length) failConfig();
+    if (value.individual !== undefined && typeof value.individual !== 'boolean') failConfig();
+    if (value.email !== undefined && (typeof value.email !== 'string' || value.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.email))) failConfig();
     const username = value.username.toLowerCase();
     if (ids.has(value.id) || usernames.has(username)) failConfig();
     if (value.services.includes("leadership") !== !!value.sessionSlugs.length) failConfig();
     if (value.services.includes("benchmarks") && (value.id !== "wayman" || !/^Wayman Academy of (?:the )?Arts$/i.test(value.organization))) failConfig();
     if (value.services.includes("impact") && (typeof value.impactUsername !== "string" || !value.impactUsername || value.impactUsername.length > 160)) failConfig();
     ids.add(value.id); usernames.add(username);
-    return { id: value.id, username, displayName: value.displayName.trim(), organization: value.organization.trim(), passwordHash: value.passwordHash, services: [...value.services].sort(), sessionSlugs: [...value.sessionSlugs].sort(), impactUsername: value.services.includes("impact") ? value.impactUsername : null };
+    return { id: value.id, username, displayName: value.displayName.trim(), organization: value.organization.trim(), passwordHash: value.passwordHash, individual: value.individual === true, ...(value.email ? { email: value.email.toLowerCase() } : {}), services: [...value.services].sort(), sessionSlugs: [...value.sessionSlugs].sort(), impactUsername: value.services.includes("impact") ? value.impactUsername : null };
   });
 }
 function secret() {
@@ -69,7 +71,7 @@ function authenticate(username, password) {
   return client && verifyPassword(password, client.passwordHash) ? client : null;
 }
 function identity(client) {
-  return { authenticated: true, role: "client", profile: { clientId: client.id, displayName: client.displayName, organization: client.organization }, permissions: { impact: client.services.includes("impact"), benchmarks: client.services.includes("benchmarks"), leadership: client.services.includes("leadership"), facilitator: false }, sessionSlugs: client.sessionSlugs, mode: previewEnabled() ? "preview" : "connected" };
+  return { authenticated: true, role: "client", individual: client.individual === true, profile: { clientId: client.id, ...(client.individual && client.email ? { email: client.email } : {}), displayName: client.displayName, organization: client.organization }, permissions: { impact: client.services.includes("impact"), benchmarks: client.services.includes("benchmarks"), leadership: client.services.includes("leadership"), facilitator: false, tutoring: client.id === "wayman" && /^Wayman Academy of (?:the )?Arts$/i.test(client.organization) }, sessionSlugs: client.sessionSlugs, mode: previewEnabled() ? "preview" : "connected" };
 }
 function permitsSession(identity, session) {
   if (identity?.role === "facilitator") return true;

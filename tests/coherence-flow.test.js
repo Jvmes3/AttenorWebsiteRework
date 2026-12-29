@@ -5,11 +5,11 @@ const { runInNewContext } = require('node:vm');
 const schema = require('../assets/coherence-v2');
 const ui = require('../assets/coherence-ui');
 const slug = 'leadership-demo';
-const draftKey = `attenor-coherence-${schema.format}-draft:${slug}`;
+const draftKey = `attenor-coherence-${schema.format}-draft:${slug}:workshop-team`;
 
 // A small event-capable DOM substitute lets the actual application own its
 // state, validation, navigation and submit payload. No external API is called.
-async function openCheck(storage = new Map()) {
+async function openCheck(storage = new Map(), clientId = 'workshop-team', pathname = `/coherence/${slug}`) {
   let nodes = [];
   let html = '';
   const calls = [];
@@ -46,15 +46,15 @@ async function openCheck(storage = new Map()) {
     }, get innerHTML() { return html; },
   };
   const shell = new Map([['#main', main], ['#breadcrumb', {}], ['#portalRole', {}], ['#portalSignout', {}], ['[data-year]', {}]]);
-  const sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) };
+  const sessionStorage = { get length() { return storage.size; }, key: index => [...storage.keys()][index] ?? null, getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) };
   runInNewContext(readFileSync(require.resolve('../assessments.js'), 'utf8'), {
-    window: { CoherenceV2: schema, CoherenceUI: ui, location: { hostname: 'localhost', pathname: `/coherence/${slug}`, search: '', origin: 'http://localhost', replace() {} }, addEventListener() {}, scrollTo() {} },
+    window: { CoherenceV2: schema, CoherenceUI: ui, location: { hostname: 'localhost', pathname, search: '', origin: 'http://localhost', replace() {}, assign() {} }, addEventListener() {}, scrollTo() {} },
     document: { querySelector: query, querySelectorAll: queryAll, body: { classList: { toggle() {} } }, addEventListener() {} },
-    sessionStorage, crypto: { randomUUID: () => '11111111-1111-4111-8111-111111111111' }, AbortSignal, Date, URLSearchParams,
+    sessionStorage, setTimeout, clearTimeout, crypto: { randomUUID: () => '11111111-1111-4111-8111-111111111111' }, AbortSignal, Date, URLSearchParams,
     fetch: async (url, options) => {
       calls.push({ url, body: options?.body ? JSON.parse(options.body) : undefined });
       const result = url === '/api/portal'
-        ? { authenticated: true, role: 'client', permissions: { leadership: true }, profile: { displayName: 'Workshop team' }, sessionSlugs: [slug] }
+        ? { authenticated: true, role: 'client', permissions: { leadership: true }, profile: { clientId, displayName: 'Workshop team' }, sessionSlugs: [slug] }
         : url.startsWith('/api/assessment-session')
           ? { session: { slug, type: 'leadership', status: 'open', name: 'Workshop', organization: 'Example School' }, authorized: true, mode: 'preview', storage: 'memory' }
           : { receipt: { id: 'receipt', submittedAt: '2026-12-02T20:00:00Z' }, mode: 'preview', storage: 'memory' };
@@ -71,9 +71,9 @@ async function openCheck(storage = new Map()) {
       input.value = value;
       if (input.type === 'radio') { queryAll(`[name="${name}"]`).forEach(node => { node.checked = node === input; }); }
       else if (input.type === 'checkbox') input.checked = !input.checked;
-      await trigger(query('#reflectionForm'), 'input', input);
+      await trigger(query('#participantForm') || query('#reflectionForm'), 'input', input);
     },
-    async next() { await trigger(query('#reflectionForm'), 'submit'); },
+    async next() { await trigger(query('#participantForm') || query('#reflectionForm'), 'submit'); },
     async step(index) { await trigger(queryAll('[data-step]').find(node => node.dataset.step === String(index)), 'click'); },
   };
 }
@@ -84,8 +84,19 @@ function completeAnswers() {
 
 test('check validates and advances through the three selection-only sections', async () => {
   const check = await openCheck();
-  assert.equal(check.queryAll('input[name="alignment"]').length, 5);
+  assert.equal(check.queryAll('input[name="alignment"]').length, 0);
+  assert.ok(check.query('#participantForm'));
   assert.equal(check.queryAll('[name="northStar"]').length, 0);
+  await check.next();
+  assert.match(check.query('#participantStatus').textContent, /participant name/);
+  await check.input('participantName', 'Workshop Participant');
+  await check.input('participant-district', 'Practice District');
+  await check.input('participant-school', 'Practice School');
+  await check.input('participant-assessmentDate', '2026-12-24');
+  await check.next();
+  assert.equal(check.query('#participantForm'), null);
+  assert.equal(check.query('[name="participantName"]'), null);
+  assert.equal(check.queryAll('input[name="alignment"]').length, 5);
   await check.next();
   assert.match(check.query('#reflectionStatus').textContent, /Complete the highlighted/);
   assert.equal(check.focused().name, 'alignment');
@@ -109,7 +120,7 @@ test('check validates and advances through the three selection-only sections', a
 
 test('checkbox drafts survive navigation and reload, then submit the tracker format', async () => {
   const answers = completeAnswers();
-  const storage = new Map([[draftKey, JSON.stringify({ version: 2, format: schema.format, answers, step: 3 })]]);
+  const storage = new Map([[draftKey, JSON.stringify({ version: 2, format: schema.format, participantReady: true, participantName: "Workshop Participant", participantInfo: { district: "Practice", school: "Practice", assessmentDate: "2026-12-24" }, answers, step: 3 })]]);
   const check = await openCheck(storage);
   assert.equal(check.query('[name="barrier0"]').type, 'checkbox');
   await check.input('barrier0', schema.sections[3].fields.find(field => field.id === 'barrier0').options[1]);
@@ -123,21 +134,22 @@ test('checkbox drafts survive navigation and reload, then submit the tracker for
   await restored.next();
   await restored.trigger(restored.query('#submitReflection'), 'click');
   const body = restored.calls.find(call => call.url === '/api/assessment-submit').body;
+  assert.equal(body.participantName, "Workshop Participant");
   assert.equal(body.version, 2);
   assert.equal(body.format, schema.format);
   assert.equal(body.answers.barrier0.length, 2);
-  assert.equal(Object.hasOwn(body.answers, 'northStar'), false);
+  assert.equal(Object.hasOwn(body.answers, 'northStar'), true);
   assert.equal(Object.hasOwn(body.answers, 'mirrorEvidence0'), false);
   assert.equal(storage.has(draftKey), false);
-  assert.match(restored.main.innerHTML, /Thank you for your perspective/);
+  assert.match(restored.main.innerHTML, /Print \/ Save as PDF/);
 });
 
 test('earlier full-guide drafts never populate the revised tracker', async () => {
-  const oldKey = `attenor-coherence-v2-draft:${slug}`;
+  const oldKey = `attenor-coherence-v2-draft:${slug}:workshop-team`;
   const storage = new Map([[oldKey, JSON.stringify({ version: 2, answers: { alignment: 'Highly aligned', northStar: 'Earlier guide response' }, step: 7 })]]);
   const check = await openCheck(storage);
   assert.equal(check.queryAll('input[name="alignment"]:checked').length, 0);
-  assert.ok(check.query('[name="alignment"]'));
+  assert.ok(check.query('#participantForm'));
   assert.equal(check.query('[name="summary0"]'), null);
   assert.equal(storage.has(oldKey), true);
 });
@@ -145,7 +157,7 @@ test('earlier full-guide drafts never populate the revised tracker', async () =>
 
 test('narrative tabs preserve recorded values and reveal an incomplete hidden narrative for correction', async () => {
   const answers = completeAnswers();
-  const storage = new Map([[draftKey, JSON.stringify({ version: 2, format: schema.format, answers, step: 3, narrativeStep: 0 })]]);
+  const storage = new Map([[draftKey, JSON.stringify({ version: 2, format: schema.format, participantReady: true, answers, step: 3, narrativeStep: 0 })]]);
   const check = await openCheck(storage);
   const tabs = () => check.queryAll('[data-narrative-tab]');
   const panels = () => check.queryAll('[data-narrative-panel]');
@@ -172,4 +184,16 @@ test('narrative tabs preserve recorded values and reveal an incomplete hidden na
   assert.equal(restored.query('#narrative-tab-2').attrs['aria-selected'], 'true');
   assert.equal(restored.focused().attrs.id, 'narrative-tab-2');
   assert.equal(JSON.parse(storage.get(draftKey)).narrativeStep, 2);
+});
+
+
+test('shared draft metadata is scoped by account and cleared when signing out', async () => {
+  const check = await openCheck();
+  await check.input('participantName', 'Private Practice Participant');
+  assert.ok(check.storage.has(draftKey));
+  const other = await openCheck(check.storage, 'another-client');
+  assert.equal(other.query('#participantName').value, '');
+  const overview = await openCheck(check.storage, 'workshop-team', '/assessments');
+  await overview.query('#portalSignout').onclick();
+  assert.equal(check.storage.has(draftKey), false);
 });

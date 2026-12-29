@@ -25,7 +25,7 @@ async function currentPortal(request) {
   return request[IDENTITY];
 }
 function adminIdentity() {
-  return { authenticated: true, role: "facilitator", profile: null, permissions: { impact: true, benchmarks: true, leadership: true, facilitator: true }, sessionSlugs: [], mode: previewEnabled() ? "preview" : "connected", profileStorage: null };
+  return { authenticated: true, role: "facilitator", profile: null, permissions: { impact: true, benchmarks: true, leadership: true, facilitator: true, tutoring: true }, sessionSlugs: [], mode: previewEnabled() ? "preview" : "connected", profileStorage: null };
 }
 async function requireRole(request, role) {
   const identity = await currentPortal(request);
@@ -87,4 +87,4 @@ async function handler(request, response) {
     return sendJson(response, error.status || 503, { error: error.status ? error.message : "Portal access is temporarily unavailable. Please try again." });
   }
 }
-module.exports = { handler, currentPortal, requireRole, requireStudent };
+module.exports = { handler, currentPortal, requireRole, requireStudent, checkOrigin };

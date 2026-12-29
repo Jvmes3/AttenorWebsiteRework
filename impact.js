@@ -13,6 +13,15 @@ const printLink = document.querySelector("#printLink");
 const downloadLink = document.querySelector("#downloadLink");
 const impactAccountPicker = document.querySelector("#impactAccountPicker");
 const impactAccountPickerWrap = document.querySelector("#impactAccountPickerWrap");
+  function clearTabDrafts() {
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (key?.startsWith('attenor-coherence-')) sessionStorage.removeItem(key);
+      }
+    } catch { /* Storage is optional. */ }
+  }
+
 let portalIdentity = null;
 let selectedDocumentAccount = "";
 let accountLoad = 0;
@@ -63,7 +72,6 @@ function renderDocuments(documents) {
     empty.className = "empty-state";
     empty.textContent = "No documents have been assigned to this account yet.";
     documentGrid.append(empty);
-    return;
   }
 
   documents.forEach((item) => {
@@ -85,7 +93,13 @@ function renderDocuments(documents) {
     button.addEventListener("click", () => openDocument(item));
   });
 
-  openDocument(documents[0], false);
+  const wayman = /^Wayman Academy of (?:the )?Arts$/i.test(accountName.textContent) || /^(wayman|user1)$/i.test(selectedDocumentAccount);
+  if (portalIdentity?.permissions?.tutoring && wayman) {
+    const card = documentGrid.appendChild(document.createElement('article'));
+    card.className = 'document-card'; card.dataset.documentId = 'tutoring-impact';
+    card.innerHTML = '<p class="resource-type">Student support · Coming soon</p><h2>Tutoring Impact</h2><p>Your tutoring summary will be available here when it is ready.</p><a class="download-link document-open-button" href="/assessments?view=tutoring">Open tutoring</a>';
+  }
+  if (documents.length) openDocument(documents[0], false);
 }
 
 async function loadAccount(username = "") {
@@ -104,6 +118,7 @@ async function loadAccount(username = "") {
     const portalResponse = await fetch("/api/portal", { cache: "no-store" });
     if (!portalResponse.ok) throw new Error("Portal access could not be confirmed. Please try again.");
     portalIdentity = await portalResponse.json();
+    document.querySelector('#impactRole').textContent = portalIdentity?.permissions?.facilitator ? 'Admin view' : portalIdentity?.profile?.displayName || 'Private reports';
     if (portalIdentity.authenticated) {
       const permissions = portalIdentity.permissions || (portalIdentity.role === "facilitator" ? { impact: true, benchmarks: true, leadership: true, facilitator: true } : {});
       document.querySelectorAll('[data-impact-permission]').forEach(link => { link.hidden = !permissions[link.dataset.impactPermission]; });
@@ -157,6 +172,7 @@ logoutButton.addEventListener("click", async () => {
       ...(portalIdentity?.authenticated ? [fetch("/api/portal", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) })] : []),
     ]);
     if (responses.some(response => !response.ok)) throw new Error("Sign-out could not be confirmed. Please try again.");
+    clearTabDrafts();
     window.location.replace(portalIdentity?.authenticated ? "/portal" : "/login");
   } catch (error) { impactStatus.textContent = error.message; logoutButton.disabled = false; }
 });

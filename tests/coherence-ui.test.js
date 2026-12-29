@@ -6,7 +6,7 @@ const controls = html => [...new Set([...html.matchAll(/(?:input|textarea)[^>]*n
 
 test('post-workshop first three sections expose only the requested tracking controls', () => {
   const alignment = ui.renderSection(0, { alignment: '4' }, schema);
-  assert.deepEqual(controls(alignment), ['alignment']);
+  assert.deepEqual(controls(alignment), ['alignment', 'kpis', 'northStar', 'outcomes', 'strategies', 'strategyDifferences']);
   assert.equal((alignment.match(/class="coherence-bar-option"/g) || []).length, 5);
   assert.match(alignment, /name="alignment" value="4" checked/);
   assert.match(alignment, /1 — Not aligned/);

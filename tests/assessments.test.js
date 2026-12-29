@@ -342,14 +342,19 @@ test('version 2 results require a full version 2 cohort and retain categorical c
 function trackerAnswers() {
   return Object.fromEntries(coherenceV2.sections.flatMap(section => section.fields.map(field => [field.id, field.multiple ? (field.optional ? [] : [field.options[0]]) : field.optional ? '' : field.options ? field.options[0] : 'Transferred from our completed workshop.'])));
 }
-test('post-workshop submission saves only tracked ratings for sections one to three', async context => {
+test('post-workshop submission saves participant details and current worksheet answers', async context => {
   const fixture = durableStore(context);
   const cookie = await participant();
-  const answers = trackerAnswers();
-  const body = { session: 'leadership-demo', submissionId: randomUUID(), version: 2, format: coherenceV2.format, answers: { ...answers, northStar: 'Old draft content', mirrorEvidence0: 'Old draft content', conditionEvidence0: 'Old draft content' } };
+  const answers = { ...trackerAnswers(), northStar: 'Current written reflection' };
+  const participantInfo = { district: 'Practice District', school: 'Practice School', assessmentDate: '2026-12-29', role: '' };
+  const body = { session: 'leadership-demo', submissionId: randomUUID(), version: 2, format: coherenceV2.format, participantName: 'Practice Participant', participantInfo, answers: { ...answers, mirrorEvidence0: 'Old draft content', conditionEvidence0: 'Old draft content' } };
   const saved = await call(api.submit, { method: 'POST', cookie, body });
   assert.equal(saved.statusCode, 200);
-  assert.deepEqual(fixture.responses[0].payload, { version: 2, format: coherenceV2.format, answers });
+  assert.deepEqual(fixture.responses[0].payload, { version: 2, format: coherenceV2.format, participantName: body.participantName, participantInfo, answers });
+  for (const missing of [{ participantName: undefined }, { participantInfo: undefined }, { participantInfo: { ...participantInfo, school: '' } }, { participantInfo: { ...participantInfo, district: '' } }, { participantInfo: { ...participantInfo, assessmentDate: '' } }]) {
+    const invalid = await call(api.submit, { method: 'POST', cookie, body: { ...body, ...missing, submissionId: randomUUID() } });
+    assert.equal(invalid.statusCode, 400);
+  }
   const retry = await call(api.submit, { method: 'POST', cookie, body });
   assert.deepEqual(retry.body.receipt, saved.body.receipt);
   for (const changes of [{ alignment: 'Highly aligned' }, { alignment: '6' }, { mirror0: '0' }, { condition0: 'Aligned' }, { barrier0: ['Belief', 'Belief'] }, { evidence0: ['Not an option'] }, { barrier0: 'Belief' }]) {

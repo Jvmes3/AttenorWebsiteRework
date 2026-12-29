@@ -289,3 +289,19 @@
   .coherence-mode .coherence-section-6 .coherence-bottom-prompts { margin-top: 10px; }
   .coherence-mode .coherence-section-6 .coherence-bottom-prompts textarea { min-height: 44px; height: 44px; }
 }
+
+/* December workshop participant cover and completed worksheet printing. */
+.coherence-cover { display:flex; gap:1.5rem; align-items:center; padding:1.5rem 0; border-bottom:1px solid #d8ddd7; margin-bottom:1.5rem; }
+.coherence-cover img { width:96px; height:112px; object-fit:cover; border-radius:8px; }
+.participant-info { border:0; padding:0; margin:0 0 2rem; }
+.participant-info legend { font-weight:650; margin-bottom:1rem; }
+#leadershipPrint { display:none; }
+@media print {
+  body.leadership-printing > * { display:none !important; }
+  body.leadership-printing > #leadershipPrint { display:block !important; color:#111; font:12pt/1.5 Georgia,serif; }
+  #leadershipPrint h1 { font-size:24pt; }
+  #leadershipPrint h3 { break-after:avoid; margin-top:1.5rem; }
+  #leadershipPrint .calibration-answer { break-inside:avoid; }
+  #leadershipPrint p { white-space:pre-wrap; overflow-wrap:anywhere; }
+  @page { margin:18mm; }
+}

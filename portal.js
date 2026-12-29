@@ -5,12 +5,21 @@
   const requested = new URLSearchParams(window.location.search).get("next") || "/assessments";
   function destinationFor(identity) {
     const permissions = identity.permissions || (identity.role === "facilitator" ? { facilitator: true, leadership: true, benchmarks: true, impact: true } : {});
+    if (requested === "/assessments?view=tutoring" && permissions.tutoring) return requested;
     if (requested === "/impact" && permissions.impact) return requested;
     if (requested === "/facilitator" && permissions.facilitator) return requested;
     if (requested === "/coherence" && permissions.leadership) return requested;
     const match = requested.match(/^\/coherence\/([a-z0-9][a-z0-9-]{0,79})$/);
     if (match && permissions.leadership && (permissions.facilitator || identity.sessionSlugs?.includes(match[1]))) return requested;
     return "/assessments";
+  }
+  function clearTabDrafts() {
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (key?.startsWith('attenor-coherence-')) sessionStorage.removeItem(key);
+      }
+    } catch { /* Storage is optional. */ }
   }
   let pending = false;
   function esc(value) { return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character])); }
@@ -30,7 +39,7 @@
       input.type = show ? "text" : "password"; event.currentTarget.textContent = show ? "Hide" : "Show";
       event.currentTarget.setAttribute("aria-label", `${show ? "Hide" : "Show"} password`); event.currentTarget.setAttribute("aria-pressed", String(show));
     });
-    document.querySelector("#signout")?.addEventListener("click", () => perform(async () => { await request({ action: "logout" }); render(null); }));
+    document.querySelector("#signout")?.addEventListener("click", () => perform(async () => { await request({ action: "logout" }); clearTabDrafts(); render(null); }));
     document.querySelector("#portalForm").addEventListener("submit", (event) => {
       event.preventDefault(); const password = document.querySelector("#password").value; const username = document.querySelector("#username").value.trim();
       perform(async () => { const result = await request({ action: "login", username, password }); if (!result.authenticated) throw new Error("Portal access could not be confirmed."); window.location.assign(destinationFor(result)); });

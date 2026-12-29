@@ -23,6 +23,7 @@
     let body = '';
     if (index === 0) {
       body = `<fieldset class="coherence-alignment"><legend>After everyone shares, how aligned were our answers?</legend><div class="coherence-bar-chart">${alignmentLabels.map((label, i) => `<label class="coherence-bar-option"><input type="radio" name="alignment" value="${i + 1}" ${value('alignment') === String(i + 1) ? 'checked' : ''} aria-label="${i + 1} — ${esc(label)}"><span class="coherence-bar-space"><span class="coherence-bar" style="--bar-level:${i + 1};--scale-color:${['#d78378', '#dda263', '#e5ce75', '#b8c77d', '#83ae8e'][i]}"><strong>${i + 1}</strong><span class="coherence-selected-mark" aria-hidden="true">✓</span></span></span><span class="coherence-bar-label"><strong>${i + 1}</strong>${esc(label)}</span></label>`).join('')}</div><p class="coherence-scale-note">Choose the calibration recorded during your in-person session.</p></fieldset>`;
+      body += `<div class="coherence-prompt-grid">${fields.filter(f => !f.options).map(f => text(f.id)).join('')}</div>`;
     } else if (index === 1) {
       body = matrix(schema.mirror.map(([label, statement], i) => ({ id: `mirror${i}`, label, statement })), ['1', '2', '3', '4', '5'], 'Leadership mirror ratings', 'Leadership question', true);
     } else if (index === 2) {

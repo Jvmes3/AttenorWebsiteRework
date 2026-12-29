@@ -324,3 +324,14 @@ is required. Missing item records and pending grading remain visible rather than
 counted as incorrect. See [the production release notes](docs/science-production-release-2026-12-29.md).
 Tutoring, Leadership metadata/persistence, and Google/Microsoft sign-in changes remain in
 `test-production` for their separate review.
+
+### Portal visuals and Leadership — December 29, 2026
+
+The production portal and Impact pages now use the reviewed layout and navigation. The public
+site's Login link opens the portal. Tutoring is an empty Coming soon tool limited to admin and
+Wayman; no roster is read or updated. The Leadership Coherence Check starts with a separate
+participant-information page, saves that information with final answers to Supabase, supports
+facilitator name/district/school filters, and offers printing. Existing shared accounts keep
+tab-only drafts, which clear at sign-out; explicitly configured individual accounts support
+private server drafts. Google/Microsoft activation remains separate.
+See [the portal release notes](docs/portal-leadership-release-2026-12-29.md).

@@ -177,7 +177,7 @@ async function adminSession(session) {
       result.analytics.count = cohort.length;
       // Administrators can review a saved calibration without waiting for the
       // aggregate threshold; client leadership accounts never receive analytics.
-      result.analytics.reflections = cohort.map(entry => ({ responseId: entry.id, submittedAt: entry.submittedAt, answers: entry.payload.answers, ...(entry.payload.format ? { format: entry.payload.format } : {}) }));
+      result.analytics.reflections = cohort.map(entry => ({ responseId: entry.id, submittedAt: entry.submittedAt, answers: entry.payload.answers, ...(entry.payload.participantInfo ? { participantInfo: entry.payload.participantInfo } : {}), ...(entry.payload.participantName ? { participantName: entry.payload.participantName } : {}), ...(entry.payload.format ? { format: entry.payload.format } : {}) }));
       if (cohort.length < threshold) return result;
       result.analytics.ready = true;
       const tally = (id, options) => Object.fromEntries(options.map(option => [option, cohort.filter(entry => entry.payload.answers[id] === option).length]));
@@ -382,6 +382,14 @@ async function submitHandler(request, response) {
       if (body.version !== undefined) throw new AssessmentError(400, "This calibration version is not supported. Please refresh the check.");
       payload = { ratings: validatedRatings(body.ratings) };
     }
+    if (body.version === 2 && body.format === coherence.format) {
+      const info = payload.participantInfo;
+      if (!payload.participantName || !info?.district || !info?.school || !info?.assessmentDate) throw new AssessmentError(400, "Enter your name, district, school, and assessment date before submitting. Open participant information to complete these fields.");
+    }
+    if (identity?.individual === true && identity.role === 'client') {
+      payload.ownerId = identity.profile.clientId;
+      if (identity.profile.email) payload.participantEmail = identity.profile.email;
+    }
     if (store.available()) {
       const receipt = await store.saveResponse({ id: body.submissionId, sessionId: session.id, participantId: identity?.participantId || null, type: "leadership", payload });
       return sendJson(response, 200, { receipt, mode: modeFor(session), storage: "database" });
@@ -499,5 +507,6 @@ module.exports = {
   session: endpoint(["GET"], sessionHandler), access: endpoint(["POST"], accessHandler),
   questions: endpoint(["GET"], questionsHandler), submit: endpoint(["POST"], submitHandler),
   admin: endpoint(["GET", "POST"], adminHandler), client: endpoint(["GET"], clientHandler),
+  getSessions,
   facilitatorAuth: { requireAdmin, adminHash, cookie, cookieName, signedToken, signature },
 };
