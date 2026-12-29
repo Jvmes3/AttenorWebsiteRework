@@ -314,3 +314,13 @@ terminals. The local portal proxies chart HTTP/WebSocket requests to loopback po
 Production benchmark dashboards use Ethan's graded submissions for the configured school year.
 Only aggregate grade fields cross the adapter; student numbers, teachers, answer keys, and
 individual answers are excluded. Test-production continues to use its existing practice records.
+
+### Detailed science analytics — December 29, 2026
+
+The production Wayman adult dashboard now includes Item Analysis, individual submission
+answers with Correct / Incorrect status, standards/domain totals, and latest/all-attempt
+controls using Ethan’s existing backend. No question-bank migration or credential change
+is required. Missing item records and pending grading remain visible rather than being
+counted as incorrect. See [the production release notes](docs/science-production-release-2026-12-29.md).
+Tutoring, Leadership metadata/persistence, and Google/Microsoft sign-in changes remain in
+`test-production` for their separate review.

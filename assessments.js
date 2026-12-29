@@ -183,6 +183,8 @@
     const selected = benchmarkSessions.find(item => item.slug === selectedSlug) || benchmarkSessions[0];
     selectedSlug = selected?.slug || "";
     setView(`${notice()}<div class="page-heading"><div><p class="eyebrow">${esc(portalIdentity.profile?.organization || 'School progress')} · Private adult access</p><h1>Benchmark dashboard.</h1><p>Leadership and teachers share the same school results. Students use their direct assessment links.</p></div><button class="button small secondary" id="refreshClient" type="button">Refresh results</button></div>${benchmarkSessions.length ? `<div class="admin-toolbar"><div class="field session-picker"><label for="clientSessionPicker">Viewing benchmark</label><select id="clientSessionPicker">${benchmarkSessions.map(item => `<option value="${esc(item.slug)}" ${item.slug === selectedSlug ? 'selected' : ''}>${esc(item.name)}</option>`).join('')}</select></div></div><div class="stat-row"><div class="stat-card"><span>Responses received</span><strong>${selected.responseCount ?? '—'}</strong><small>This benchmark</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.benchmark}</strong><small>Grade 5 science</small></div></div>${analyticsPanel(selected)}<div class="join-strip"><div><h3>Student assessment link</h3><p>Share this benchmark’s direct link with your students.</p></div><a class="text-link" href="${esc(routeFor(selected))}" target="_blank" rel="noopener">Open student assessment</a></div>` : '<div class="empty-state">No benchmark results are connected to this account yet. Attenor will make them available when the data connection is ready.</div>'}`, "Benchmark dashboard", "wayman");
+    const benchmarkRoot = document.querySelector('[data-benchmark-result]');
+    if (benchmarkRoot && selected?.analytics?.views) window.BenchmarkView.mount(benchmarkRoot, selected, benchmarkSessions);
     document.querySelector('#refreshClient').addEventListener('click', openClientDashboard);
     document.querySelector('#clientSessionPicker')?.addEventListener('change', event => { selectedSlug = event.currentTarget.value; renderClientDashboard(sessions); });
   }
@@ -493,6 +495,7 @@
   }
   function analyticsPanel(selected) {
     const analytics = selected.analytics;
+    if (selected.type === "benchmark" && analytics?.views) return '<div data-benchmark-result></div>';
     const liveBenchmark = selected.type === "benchmark" && analytics?.source === "ethan-production";
     const benchmarkSource = liveBenchmark ? `<p class="benchmark-source">${esc(analytics.sourceLabel || "Ethan production")} · ${esc(analytics.schoolYear)}</p>` : "";
     if (selected.type === "benchmark" && analytics?.ready && Number.isFinite(analytics.average)) {
@@ -523,7 +526,7 @@
   function renderDashboard() {
     const selected = adminSessions.find((item) => item.slug === selectedSlug) || adminSessions[0];
     selectedSlug = selected?.slug || "";
-    setView(`${adminHeading()}<section id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab"><div class="admin-toolbar"><div class="field session-picker"><label for="sessionPicker">Viewing session</label><select id="sessionPicker">${adminSessions.map((item) => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? "selected" : ""}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><span class="connection-state" id="refreshState">${storageMode === "database" ? "Saved responses · refreshes every 10 seconds" : "Preview · refreshes every 10 seconds"}</span></div>${selected ? `<div class="stat-row"><div class="stat-card"><span>${mode === "preview" ? "Practice responses" : "Responses received"}</span><strong id="responseCount">${selected.responseCount ?? "—"}</strong><small>${selected.expectedParticipants ? `of ${selected.expectedParticipants} expected` : "this session"}</small></div><div class="stat-card"><span>Session status</span><strong style="font-size:24px">${selected.status === "open" ? "Open" : selected.status === "closed" ? "Closed" : "Coming soon"}</strong><small>${selected.type === "leadership" ? "Team reflection" : "Student benchmark"}</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.type === "leadership" ? "8" : "7"}</strong><small>${selected.type === "leadership" ? "sections" : "questions"}</small></div></div><div id="analyticsContent">${analyticsPanel(selected)}</div>` : '<div class="empty-state">Create a session to see it here.</div>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Facilitator view", "facilitator");
+    setView(`${adminHeading()}<section id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab"><div class="admin-toolbar"><div class="field session-picker"><label for="sessionPicker">Viewing session</label><select id="sessionPicker">${adminSessions.map((item) => `<option value="${esc(item.slug)}" ${selected?.slug === item.slug ? "selected" : ""}>${esc(item.name)} · ${esc(item.organization)}</option>`).join("")}</select></div><span class="connection-state" id="refreshState">${storageMode === "database" ? "Saved responses · refreshes every 10 seconds" : "Preview · refreshes every 10 seconds"}</span></div>${selected ? `<div class="stat-row"><div class="stat-card"><span>${mode === "preview" ? "Practice responses" : "Responses received"}</span><strong id="responseCount">${selected.responseCount ?? "—"}</strong><small>${selected.expectedParticipants ? `of ${selected.expectedParticipants} expected` : "this session"}</small></div><div class="stat-card"><span>Session status</span><strong style="font-size:24px">${selected.status === "open" ? "Open" : selected.status === "closed" ? "Closed" : "Coming soon"}</strong><small>${selected.type === "leadership" ? "Team reflection" : "Student benchmark"}</small></div><div class="stat-card"><span>Assessment</span><strong>${selected.type === "leadership" ? "8" : selected.analytics?.questionCount ?? "—"}</strong><small>${selected.type === "leadership" ? "sections" : "questions"}</small></div></div><div id="analyticsContent">${analyticsPanel(selected)}</div>` : '<div class="empty-state">Create a session to see it here.</div>'}</section><p class="status-message" id="adminStatus" role="status"></p>`, "Facilitator view", "facilitator");
     bindAdmin();
     document.querySelector("#sessionPicker").addEventListener("change", (event) => { selectedSlug = event.currentTarget.value; renderDashboard(); });
     refreshAggregateCharts(selected, true);
@@ -540,7 +543,11 @@
     const next = JSON.stringify(selected);
     if (!force && next === aggregateSignature) return;
     aggregateSignature = next;
-    if (!renderFacilitatorCharts(root, selected)) root.innerHTML = analyticsPanel(selected);
+    if (!renderFacilitatorCharts(root, selected)) {
+      root.innerHTML = analyticsPanel(selected);
+      const benchmarkRoot = root.querySelector('[data-benchmark-result]');
+      if (benchmarkRoot && selected.analytics?.views) window.BenchmarkView.mount(benchmarkRoot, selected, adminSessions);
+    }
   }
   function reflectionKey(reflection, index) { return reflection.responseId || `calibration-${index + 1}`; }
   function responseSelection(selected) {

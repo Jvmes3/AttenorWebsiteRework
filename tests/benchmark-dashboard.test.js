@@ -91,3 +91,24 @@ test('only authorized adult accounts can read the production benchmark aggregate
   assert.equal(result.body.sessions[0].analytics.ungradedCount, 1);
   assert.equal(JSON.stringify(result.body).includes('student_code'), false);
 });
+
+test('authorized production adults receive question details and standards from Ethan, with no portal practice data', async context => {
+  configure(context);
+  process.env.WAYMAN_SUPABASE_SECRET_KEY = 'sb_secret_ethan_only';
+  const detail = { questions: [{ id: 1, question_number: 1, question_text: 'Synthetic item', choice_a: 'A', choice_b: 'B', choice_c: 'C', choice_d: 'D', correct_answer: 'B', standard_code: 'SC.5.N.1.1', standard_domain: 'Nature of Science' }], submissions: [{ ...row(7, 100), id: randomUUID(), student_code: '0017', teacher_name: 'Synthetic Teacher' }], responses: [] };
+  detail.responses.push({ submission_id: detail.submissions[0].id, question_id: 1, selected_answer: 'B', is_correct: true });
+  const live = context.mock.method(wayman, 'details', async () => detail);
+  const practice = context.mock.method(store, 'listResponses', async () => { throw new Error('Do not read practice data'); });
+  assert.equal((await call(api.client)).statusCode, 401);
+  assert.equal(live.mock.callCount(), 0);
+  const login = await call(portal.handler, { method: 'POST', body: { action: 'login', username: 'Wayman', password: 'Eagles_FY26!' } });
+  const result = await call(api.client, { cookie: cookies(login.headers['Set-Cookie']) });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(live.mock.calls[0].arguments, [1, '2026-2027']);
+  const analytics = result.body.sessions[0].analytics;
+  assert.equal(analytics.source, 'ethan-production');
+  assert.equal(analytics.views.latest.students[0].studentNumber, '0017');
+  assert.equal(analytics.views.latest.students[0].answerCorrect['1'], true);
+  assert.equal(analytics.views.latest.questions[0].standard, 'SC.5.N.1.1');
+  assert.equal(practice.mock.callCount(), 0);
+});

@@ -119,8 +119,12 @@ function benchmarkGrade(row) {
 }
 async function productionBenchmarkSession(result, session) {
   const year = process.env.WAYMAN_SCHOOL_YEAR || "2026-2027";
-  let submissions;
-  try { submissions = await require("./wayman-supabase").submissions(session.benchmark, year); }
+  let submissions, detail;
+  try {
+    const server = require('./wayman-supabase');
+    if (server.connectionEnv().secretKeys.default) { detail = await server.details(session.benchmark, year); submissions = detail.submissions; }
+    else submissions = await server.submissions(session.benchmark, year);
+  }
   catch { throw new AssessmentError(503, "Benchmark results could not be confirmed from Ethan’s database. Please check the server connection."); }
   const scores = submissions.map(benchmarkGrade).filter(score => score !== null);
   result.responseCount = submissions.length;
@@ -129,6 +133,13 @@ async function productionBenchmarkSession(result, session) {
     result.analytics.average = Number((scores.reduce((sum, score) => sum + score, 0) / scores.length).toFixed(2));
     result.analytics.min = Math.min(...scores);
     result.analytics.max = Math.max(...scores);
+  }
+  if (detail) {
+    const analyze = require('../../assets/benchmark-analytics').analyze;
+    try { result.analytics.views = { latest: analyze(detail), all: analyze(detail, 'all') }; }
+    catch { throw new AssessmentError(503, 'Saved benchmark answers need review before results can be displayed.'); }
+    result.analytics.rubric = '2026–2027 elementary school grading reference';
+    result.analytics.questionCount = detail.questions.length;
   }
   return result;
 }
